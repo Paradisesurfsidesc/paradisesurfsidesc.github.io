@@ -726,6 +726,7 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
     </div>
     <div class="card-value" id="chem-orp-val">—</div>
     <div class="card-sub">Target: 650–800 mV · SC DHEC chlorine proxy</div>
+    <div style="margin-top:6px;font-size:13px;color:var(--muted);" id="chem-fc-est"></div>
     <div style="margin-top:12px;" id="chem-orp-pill"></div>
     <div style="font-size:12px;color:var(--muted2);margin-top:10px;" id="chem-last-updated"></div>
   </div>
@@ -1149,8 +1150,15 @@ function updateChem() {
   const statusPillLbl=online?'Online':stale?'Stale':'Offline';
   setHTML('chem-sensor-pill', pill(statusPillCls,statusPillLbl));
 
-  // ORP
+  // ORP + estimated free chlorine via Nernst (reference: 730 mV = 1 ppm FC at pH 7.2)
   setText('chem-orp-val', c.orp!==null?`${c.orp} mV`:'—');
+  if (c.orp !== null && c.ph !== null) {
+    const fc = Math.pow(10, (c.orp - 730 + 59.16 * (c.ph - 7.2)) / 59.16);
+    const fcStr = (fc >= 0.1 && fc <= 10) ? `~${fc.toFixed(1)} ppm free chlorine (est.)` : '';
+    setText('chem-fc-est', fcStr);
+  } else {
+    setText('chem-fc-est', '');
+  }
   setHTML('chem-orp-pill', pill(
     c.orpStatus==='normal'?'p-green':c.orpStatus==='low'?'p-yellow':c.orpStatus==='high'?'p-red':'p-muted',
     c.orpStatus==='normal'?'Normal':c.orpStatus==='low'?'Low — add sanitizer':c.orpStatus==='high'?'High':'Unknown'
