@@ -440,6 +440,149 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 }
 .theme-btn:hover { background: rgba(255,255,255,0.18); }
 
+/* ── Inventory ── */
+.inv-subtabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.inv-subtab {
+  flex: 1; height: 40px; border-radius: 999px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--cardBorder);
+  color: var(--muted); font-family: var(--fSans); font-size: 13px; font-weight: 700;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.15s;
+}
+.inv-subtab.active { background: var(--accentBg); border-color: var(--yellowBorder); color: var(--accent); }
+.inv-search {
+  width: 100%; height: 44px; background: rgba(255,255,255,0.07);
+  border: 1px solid var(--cardBorder); border-radius: 12px;
+  padding: 0 14px; color: var(--text); font-family: var(--fSans); font-size: 15px;
+  margin-bottom: 10px;
+}
+.inv-search:focus { outline: none; border-color: var(--accent); }
+.inv-search::placeholder { color: var(--muted2); }
+.inv-filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.inv-filters::-webkit-scrollbar { display: none; }
+.inv-filter-btn {
+  flex-shrink: 0; height: 30px; padding: 0 12px; border-radius: 999px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--cardBorder);
+  color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s; white-space: nowrap;
+}
+.inv-filter-btn.active { background: var(--accentBg); border-color: var(--yellowBorder); color: var(--accent); }
+.inv-actions { display: flex; gap: 8px; margin-bottom: 16px; }
+.inv-item-card {
+  background: var(--card); border: 1px solid var(--cardBorder);
+  border-radius: var(--rSm); padding: 14px; margin-bottom: 10px;
+  display: flex; gap: 12px; align-items: flex-start;
+  backdrop-filter: blur(8px);
+}
+.inv-photo {
+  width: 68px; height: 68px; border-radius: 10px; object-fit: cover;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--cardBorder);
+  flex-shrink: 0; cursor: pointer;
+}
+.inv-photo-placeholder {
+  width: 68px; height: 68px; border-radius: 10px;
+  background: rgba(255,255,255,0.05); border: 1px dashed var(--cardBorder);
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 22px; cursor: pointer;
+}
+.inv-item-body { flex: 1; min-width: 0; }
+.inv-item-name { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.inv-item-meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.inv-item-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.inv-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.inv-tag-cat  { background: var(--accentBg); color: var(--accent); border: 1px solid var(--yellowBorder); }
+.inv-tag-loc  { background: rgba(127,208,255,0.1); color: #7fd0ff; border: 1px solid rgba(127,208,255,0.3); }
+.inv-tag-cond-excellent,.inv-tag-cond-good  { background: var(--greenBg); color: var(--green); border: 1px solid var(--greenBorder); }
+.inv-tag-cond-fair  { background: var(--yellowBg); color: var(--yellow); border: 1px solid var(--yellowBorder); }
+.inv-tag-cond-poor  { background: var(--redBg); color: var(--red); border: 1px solid var(--redBorder); }
+.inv-item-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.inv-icon-btn {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: rgba(255,255,255,0.07); border: 1px solid var(--cardBorder);
+  color: var(--muted); font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+}
+.inv-icon-btn:hover { background: rgba(255,255,255,0.14); color: var(--text); }
+.inv-empty { padding: 32px 16px; text-align: center; color: var(--muted); font-size: 15px; }
+.inv-empty-icon { font-size: 36px; margin-bottom: 10px; }
+.btn-sm {
+  width: auto; height: 36px; padding: 0 16px; border-radius: 999px;
+  font-family: var(--fSans); font-size: 13px; font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: none; transition: opacity 0.15s;
+}
+.btn-sm:active { opacity: 0.8; }
+
+/* ── Inventory modals ── */
+.inv-modal-bg {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(7,21,37,0.92); backdrop-filter: blur(16px);
+  display: none; flex-direction: column;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.inv-modal-bg.open { display: flex; }
+.inv-modal-box {
+  background: rgba(20,65,110,0.96); border: 1px solid var(--cardBorder);
+  border-radius: 20px; padding: 20px; margin: 20px 14px;
+  box-shadow: var(--shadowLg); position: relative;
+}
+.inv-modal-title { font-family: var(--fSerif); font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 16px; }
+.inv-modal-close {
+  position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(255,255,255,0.1); border: 1px solid var(--cardBorder);
+  color: var(--muted); font-size: 18px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.inv-form-field { margin-bottom: 14px; }
+.inv-form-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted2); margin-bottom: 6px; display: block; }
+.inv-form-input, .inv-form-select, .inv-form-textarea {
+  width: 100%; background: rgba(255,255,255,0.07);
+  border: 1px solid var(--cardBorder); border-radius: 10px;
+  padding: 12px; color: var(--text); font-family: var(--fSans); font-size: 15px;
+}
+.inv-form-input:focus, .inv-form-select:focus, .inv-form-textarea:focus { outline: none; border-color: var(--accent); }
+.inv-form-select option { background: #071525; }
+.inv-form-textarea { height: 80px; resize: vertical; }
+.inv-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.compare-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.compare-panel { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; border: 1px solid var(--cardBorder); }
+.compare-panel img { width: 100%; border-radius: 8px; margin-bottom: 10px; }
+.compare-panel-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--accent); margin-bottom: 8px; }
+.compare-panel-name { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.compare-panel-meta { font-size: 12px; color: var(--muted); }
+.compare-photo-placeholder {
+  width: 100%; height: 120px; border-radius: 8px; margin-bottom: 10px;
+  background: rgba(255,255,255,0.05); border: 1px dashed var(--cardBorder);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; color: var(--muted2);
+}
+[data-theme="light"] .inv-modal-box { background: rgba(255,255,255,0.97); }
+
+/* ── Analytics screen ── */
+.ga-period-row { display:flex; gap:8px; margin-bottom:12px; }
+.ga-period {
+  flex:1; padding:9px 0; border-radius:10px;
+  border:1px solid var(--cardBorder); background:var(--card);
+  color:var(--muted); font-size:13px; font-weight:700; cursor:pointer;
+  transition:all 0.15s;
+}
+.ga-period.active { background:var(--accentBg); border-color:rgba(242,193,75,0.5); color:var(--accent); }
+.ga-metrics { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+.ga-metric {
+  background:var(--card); border:1px solid var(--cardBorder);
+  border-radius:var(--rSm); padding:14px;
+}
+.ga-metric-lbl { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted2); margin-bottom:6px; }
+.ga-metric-val { font-family:var(--fSerif); font-size:26px; font-weight:700; color:var(--text); line-height:1.1; }
+.ga-metric-delta { font-size:11px; color:var(--muted); margin-top:3px; }
+.ga-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,0.06); }
+.ga-row:last-child { border-bottom:none; }
+.ga-row-label { flex:1; font-size:14px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ga-row-count { font-size:13px; font-weight:700; color:var(--accent); flex-shrink:0; margin-left:8px; }
+.ga-bar-wrap { height:4px; background:rgba(255,255,255,0.08); border-radius:2px; flex:1; min-width:40px; }
+.ga-bar { height:100%; border-radius:2px; background:var(--accent); transition:width 0.4s; }
+.ga-rt-card { display:flex; align-items:center; gap:14px; padding:16px 18px; background:var(--card); border:1px solid var(--cardBorder); border-radius:var(--r); margin-bottom:12px; }
+
 /* ── Responsive ── */
 @media(min-width:600px){
   .leak-grid { grid-template-columns: repeat(3,1fr); }
@@ -896,17 +1039,210 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 
 </div><!-- /service -->
 
+<!-- ════════════════════════════════════════
+     SCREEN 8 · INVENTORY
+════════════════════════════════════════ -->
+<div class="screen" id="screen-inventory">
+
+  <!-- Sub-tabs: Home vs Owner -->
+  <div class="inv-subtabs">
+    <button class="inv-subtab active" id="inv-sub-home"  onclick="switchInvSub('home')">🏠 Home Inventory</button>
+    <button class="inv-subtab"        id="inv-sub-owner" onclick="switchInvSub('owner')">👤 Owner Inventory</button>
+  </div>
+
+  <input type="search" class="inv-search" id="inv-search" placeholder="Search…" oninput="renderInv()">
+  <div class="inv-filters" id="inv-filters"></div>
+  <div class="inv-actions">
+    <button class="btn-sm btn-gold" onclick="invOpenAdd()">+ Add Item</button>
+    <button class="btn-sm btn-glass" onclick="invExport()">⬇ Export</button>
+    <button class="btn-sm btn-glass" onclick="document.getElementById('inv-import-file').click()">⬆ Import</button>
+    <input type="file" id="inv-import-file" accept=".json" style="display:none;" onchange="invImport(event)">
+  </div>
+  <div id="inv-list">
+    <div class="inv-empty"><div class="inv-empty-icon">📦</div>No items yet. Tap + Add Item to get started.</div>
+  </div>
+
+</div><!-- /inventory -->
+
+<!-- ════════════════════════════════════════
+     SCREEN 9 · ANALYTICS
+════════════════════════════════════════ -->
+<div class="screen" id="screen-analytics">
+
+  <!-- Realtime active users -->
+  <div class="ga-rt-card">
+    <div class="live-dot" style="width:12px;height:12px;flex-shrink:0;"></div>
+    <div style="flex:1;">
+      <div class="card-label" style="margin-bottom:4px;">Active Users Right Now</div>
+      <div style="display:flex;align-items:baseline;gap:8px;">
+        <div style="font-family:var(--fSerif);font-size:44px;font-weight:700;line-height:1;" id="ga-rt-users">—</div>
+        <div style="font-size:14px;color:var(--muted);">on site</div>
+      </div>
+    </div>
+    <button class="btn-sm btn-glass" onclick="loadAnalytics()" style="flex-shrink:0;">↺</button>
+  </div>
+
+  <!-- Period selector -->
+  <div class="ga-period-row">
+    <button class="ga-period active" id="ga-p-7"  onclick="gaSetPeriod('7d')">7 days</button>
+    <button class="ga-period"        id="ga-p-30" onclick="gaSetPeriod('30d')">30 days</button>
+    <button class="ga-period"        id="ga-p-90" onclick="gaSetPeriod('90d')">90 days</button>
+  </div>
+
+  <!-- Summary metrics -->
+  <div class="ga-metrics" id="ga-metrics">
+    <div class="ga-metric">
+      <div class="ga-metric-lbl">Sessions</div>
+      <div class="ga-metric-val" id="ga-sessions">—</div>
+    </div>
+    <div class="ga-metric">
+      <div class="ga-metric-lbl">Users</div>
+      <div class="ga-metric-val" id="ga-users">—</div>
+    </div>
+    <div class="ga-metric">
+      <div class="ga-metric-lbl">Avg Duration</div>
+      <div class="ga-metric-val" id="ga-duration">—</div>
+    </div>
+    <div class="ga-metric">
+      <div class="ga-metric-lbl">Bounce Rate</div>
+      <div class="ga-metric-val" id="ga-bounce">—</div>
+    </div>
+  </div>
+
+  <!-- Top pages -->
+  <div class="sec-head">Top Pages · 30 Days</div>
+  <div class="card" style="padding:14px 18px;">
+    <div id="ga-pages"><div class="empty">Loading…</div></div>
+  </div>
+
+  <!-- Traffic channels -->
+  <div class="sec-head">Traffic Sources · 30 Days</div>
+  <div class="card" style="padding:14px 18px;">
+    <div id="ga-channels"><div class="empty">Loading…</div></div>
+  </div>
+
+  <!-- Device breakdown -->
+  <div class="sec-head">Devices · 30 Days</div>
+  <div class="card" style="padding:14px 18px;">
+    <div id="ga-devices"><div class="empty">Loading…</div></div>
+  </div>
+
+</div><!-- /analytics -->
+
 </div><!-- /screens -->
 
 <!-- Bottom tab bar -->
 <div class="tabbar">
-  <button class="tab active" id="tab-overview" onclick="goTo('overview')"><span class="tab-icon">🏠</span><span>Overview</span></button>
-  <button class="tab" id="tab-pump"     onclick="goTo('pump')"    ><span class="tab-icon">💧</span><span>Pump</span></button>
-  <button class="tab" id="tab-temp"     onclick="goTo('temp')"    ><span class="tab-icon">🌡️</span><span>Heat</span></button>
-  <button class="tab" id="tab-chem"     onclick="goTo('chem')"    ><span class="tab-icon">🧪</span><span>Chem</span></button>
-  <button class="tab" id="tab-hvac"     onclick="goTo('hvac')"    ><span class="tab-icon">❄️</span><span>HVAC</span></button>
-  <button class="tab" id="tab-leak"     onclick="goTo('leak')"    ><span class="tab-icon">🚨</span><span>Leak</span></button>
-  <button class="tab" id="tab-service"  onclick="goTo('service')"><span class="tab-icon">🔧</span><span>Service</span></button>
+  <button class="tab active" id="tab-overview"   onclick="goTo('overview')" ><span class="tab-icon">🏠</span><span>Overview</span></button>
+  <button class="tab" id="tab-pump"              onclick="goTo('pump')"     ><span class="tab-icon">💧</span><span>Pump</span></button>
+  <button class="tab" id="tab-temp"              onclick="goTo('temp')"     ><span class="tab-icon">🌡️</span><span>Heat</span></button>
+  <button class="tab" id="tab-chem"              onclick="goTo('chem')"     ><span class="tab-icon">🧪</span><span>Chem</span></button>
+  <button class="tab" id="tab-hvac"              onclick="goTo('hvac')"     ><span class="tab-icon">❄️</span><span>HVAC</span></button>
+  <button class="tab" id="tab-leak"              onclick="goTo('leak')"     ><span class="tab-icon">🚨</span><span>Leak</span></button>
+  <button class="tab" id="tab-service"           onclick="goTo('service')"  ><span class="tab-icon">🔧</span><span>Service</span></button>
+  <button class="tab" id="tab-inventory"         onclick="goTo('inventory')"><span class="tab-icon">📦</span><span>Inventory</span></button>
+  <button class="tab" id="tab-analytics"         onclick="goTo('analytics')"><span class="tab-icon">📊</span><span>Analytics</span></button>
+</div>
+
+<!-- ══════════════════════════════════════════
+     INVENTORY MODALS
+══════════════════════════════════════════ -->
+
+<!-- Add / Edit Item -->
+<div class="inv-modal-bg" id="inv-modal-item">
+  <div class="inv-modal-box">
+    <button class="inv-modal-close" onclick="invCloseModal('inv-modal-item')">×</button>
+    <div class="inv-modal-title" id="inv-modal-item-title">Add Item</div>
+    <input type="hidden" id="inv-edit-id">
+    <div class="inv-form-row">
+      <div class="inv-form-field">
+        <label class="inv-form-label">Name *</label>
+        <input class="inv-form-input" id="inv-name" placeholder="e.g. LG Refrigerator">
+      </div>
+      <div class="inv-form-field">
+        <label class="inv-form-label">Category *</label>
+        <select class="inv-form-select" id="inv-category">
+          <option value="">Select…</option>
+          <option>Appliance</option><option>Electronics</option><option>Furniture</option>
+          <option>HVAC</option><option>Plumbing</option><option>Electrical</option>
+          <option>Tools &amp; Equipment</option><option>Exterior</option>
+          <option>Structural</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="inv-form-row">
+      <div class="inv-form-field">
+        <label class="inv-form-label">Brand</label>
+        <input class="inv-form-input" id="inv-brand" placeholder="e.g. LG">
+      </div>
+      <div class="inv-form-field">
+        <label class="inv-form-label">Model</label>
+        <input class="inv-form-input" id="inv-model" placeholder="e.g. LRMVS3006S">
+      </div>
+    </div>
+    <div class="inv-form-row">
+      <div class="inv-form-field">
+        <label class="inv-form-label">Serial Number</label>
+        <input class="inv-form-input" id="inv-serial" placeholder="SN…">
+      </div>
+      <div class="inv-form-field">
+        <label class="inv-form-label">Location</label>
+        <input class="inv-form-input" id="inv-location" placeholder="e.g. Kitchen">
+      </div>
+    </div>
+    <div class="inv-form-row">
+      <div class="inv-form-field">
+        <label class="inv-form-label">Purchase Date</label>
+        <input class="inv-form-input" id="inv-date" type="date">
+      </div>
+      <div class="inv-form-field">
+        <label class="inv-form-label">Value / Cost ($)</label>
+        <input class="inv-form-input" id="inv-value" type="number" placeholder="0.00" min="0" step="0.01">
+      </div>
+    </div>
+    <div class="inv-form-row">
+      <div class="inv-form-field">
+        <label class="inv-form-label">Condition</label>
+        <select class="inv-form-select" id="inv-condition">
+          <option>Excellent</option><option selected>Good</option><option>Fair</option><option>Poor</option>
+        </select>
+      </div>
+      <div></div>
+    </div>
+    <div class="inv-form-field">
+      <label class="inv-form-label">📸 Current Photo URL</label>
+      <input class="inv-form-input" id="inv-photo" placeholder="https://drive.google.com/… or other shareable cloud link" type="url">
+      <div style="font-size:11px;color:var(--muted2);margin-top:4px;">Paste a shareable image link (Google Drive, Dropbox, iCloud, etc.)</div>
+    </div>
+    <div class="inv-form-field">
+      <label class="inv-form-label">🔄 Reference / Before Photo URL</label>
+      <input class="inv-form-input" id="inv-photo-ref" placeholder="Original condition photo URL…" type="url">
+      <div style="font-size:11px;color:var(--muted2);margin-top:4px;">Used for before/after comparison</div>
+    </div>
+    <div class="inv-form-field">
+      <label class="inv-form-label">Notes</label>
+      <textarea class="inv-form-textarea" id="inv-notes" placeholder="Warranty info, observations, receipts…"></textarea>
+    </div>
+    <button class="btn btn-gold" style="margin-top:4px;" onclick="invSaveItem()">💾 Save Item</button>
+    <button class="btn btn-glass" style="margin-top:10px;" onclick="invCloseModal('inv-modal-item')">Cancel</button>
+  </div>
+</div>
+
+<!-- Compare modal -->
+<div class="inv-modal-bg" id="inv-modal-compare">
+  <div class="inv-modal-box">
+    <button class="inv-modal-close" onclick="invCloseModal('inv-modal-compare')">×</button>
+    <div class="inv-modal-title">Photo Comparison</div>
+    <div id="inv-compare-subtitle" style="font-size:13px;color:var(--muted);margin-bottom:16px;"></div>
+    <div class="compare-panels" id="inv-compare-panels"></div>
+    <div id="inv-compare-diff" style="margin-top:16px;"></div>
+    <button class="btn btn-glass" style="margin-top:16px;" onclick="invCloseModal('inv-modal-compare')">Close</button>
+  </div>
+</div>
+
+<!-- Photo viewer -->
+<div class="inv-modal-bg" id="inv-modal-photo" onclick="invCloseModal('inv-modal-photo')" style="align-items:center;justify-content:center;">
+  <img id="inv-photo-viewer" src="" alt="Photo" style="max-width:95vw;max-height:90vh;border-radius:12px;object-fit:contain;box-shadow:var(--shadowLg);">
 </div>
 
 <script>
@@ -1004,6 +1340,8 @@ function goTo(id) {
   document.getElementById('tab-'+id)?.classList.add('active');
   if(id==='chem'&&rainData.length) { setTimeout(drawRainChart,50); }
   if(id==='temp'&&rainData.length) { setTimeout(drawTempChart,50); }
+  if(id==='inventory') { setTimeout(renderInv,50); }
+  if(id==='analytics'&&!analyticsData) { loadAnalytics(); }
 }
 
 // ── Fetch + update ────────────────────────────────────────────────
@@ -1485,11 +1823,299 @@ function toggleTheme() {
   applyTheme(next);
 }
 
+// ══════════════════════════════════════════════════════════
+// INVENTORY (Paradise — Home + Owner)
+// ══════════════════════════════════════════════════════════
+const INV_CATS = ['All','Appliance','Electronics','Furniture','HVAC','Plumbing','Electrical','Tools & Equipment','Exterior','Structural','Other'];
+let invSub = 'home';
+let invFilter = 'All';
+let invStore = {
+  home:  JSON.parse(localStorage.getItem('paradise_home_inv')  || '[]'),
+  owner: JSON.parse(localStorage.getItem('paradise_owner_inv') || '[]')
+};
+
+function invUid() { return Math.random().toString(36).slice(2,10); }
+function invEsc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+function switchInvSub(sub) {
+  invSub = sub;
+  invFilter = 'All';
+  document.getElementById('inv-sub-home').classList.toggle('active', sub==='home');
+  document.getElementById('inv-sub-owner').classList.toggle('active', sub==='owner');
+  renderInv();
+}
+
+function invBuildFilters() {
+  const wrap = document.getElementById('inv-filters');
+  if (!wrap) return;
+  wrap.innerHTML = INV_CATS.map(c =>
+    `<button class="inv-filter-btn${c===invFilter?' active':''}" onclick="invSetFilter('${c}')">${c}</button>`
+  ).join('');
+}
+
+function invSetFilter(cat) {
+  invFilter = cat;
+  invBuildFilters();
+  renderInv();
+}
+
+function renderInv() {
+  invBuildFilters();
+  const q = (document.getElementById('inv-search')?.value||'').toLowerCase();
+  const items = invStore[invSub].filter(it => {
+    if (invFilter !== 'All' && it.category !== invFilter) return false;
+    if (q && !JSON.stringify(it).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const list = document.getElementById('inv-list');
+  if (!list) return;
+  if (!items.length) {
+    list.innerHTML = `<div class="inv-empty"><div class="inv-empty-icon">📦</div>${q||invFilter!=='All'?'No matching items.':'No items yet. Tap + Add Item to get started.'}</div>`;
+    return;
+  }
+  list.innerHTML = items.map(it => {
+    const condTag = `inv-tag-cond-${(it.condition||'good').toLowerCase()}`;
+    const hasBoth = it.photo && it.photoRef;
+    const photoHtml = it.photo
+      ? `<img class="inv-photo" src="${invEsc(it.photo)}" alt="${invEsc(it.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" onclick="invViewPhoto('${invEsc(it.photo)}')">`+
+        `<div class="inv-photo-placeholder" style="display:none;" onclick="invViewPhoto('${invEsc(it.photo)}')">🖼️</div>`
+      : `<div class="inv-photo-placeholder" onclick="invOpenAdd('${it.id}')">📷</div>`;
+    const meta = [it.brand,it.model,it.serial?`SN: ${it.serial}`:''].filter(Boolean).join(' · ');
+    return `<div class="inv-item-card">
+      ${photoHtml}
+      <div class="inv-item-body">
+        <div class="inv-item-name">${invEsc(it.name)}</div>
+        ${meta?`<div class="inv-item-meta">${invEsc(meta)}</div>`:''}
+        <div class="inv-item-tags">
+          ${it.category?`<span class="inv-tag inv-tag-cat">${invEsc(it.category)}</span>`:''}
+          ${it.location?`<span class="inv-tag inv-tag-loc">📍 ${invEsc(it.location)}</span>`:''}
+          ${it.condition?`<span class="inv-tag ${condTag}">${invEsc(it.condition)}</span>`:''}
+          ${it.value?`<span class="inv-tag" style="background:var(--greenBg);color:var(--green);border:1px solid var(--greenBorder);">$${parseFloat(it.value).toLocaleString()}</span>`:''}
+        </div>
+        ${it.notes?`<div style="font-size:12px;color:var(--muted);margin-top:6px;">${invEsc(it.notes)}</div>`:''}
+      </div>
+      <div class="inv-item-actions">
+        <button class="inv-icon-btn" onclick="invOpenAdd('${it.id}')" title="Edit">✏️</button>
+        ${hasBoth?`<button class="inv-icon-btn" onclick="invCompare('${it.id}')" title="Compare photos">🔄</button>`:''}
+        <button class="inv-icon-btn" onclick="invDelete('${it.id}')" title="Delete" style="color:var(--red);">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function invOpenAdd(id) {
+  const it = id ? invStore[invSub].find(x=>x.id===id) : null;
+  document.getElementById('inv-modal-item-title').textContent = it ? 'Edit Item' : `Add Item · ${invSub==='home'?'Home':'Owner'} Inventory`;
+  document.getElementById('inv-edit-id').value    = it?.id||'';
+  document.getElementById('inv-name').value       = it?.name||'';
+  document.getElementById('inv-category').value   = it?.category||'';
+  document.getElementById('inv-brand').value      = it?.brand||'';
+  document.getElementById('inv-model').value      = it?.model||'';
+  document.getElementById('inv-serial').value     = it?.serial||'';
+  document.getElementById('inv-location').value   = it?.location||'';
+  document.getElementById('inv-date').value       = it?.purchaseDate||'';
+  document.getElementById('inv-value').value      = it?.value||'';
+  document.getElementById('inv-condition').value  = it?.condition||'Good';
+  document.getElementById('inv-photo').value      = it?.photo||'';
+  document.getElementById('inv-photo-ref').value  = it?.photoRef||'';
+  document.getElementById('inv-notes').value      = it?.notes||'';
+  invOpenModal('inv-modal-item');
+}
+
+function invSaveItem() {
+  const name = document.getElementById('inv-name').value.trim();
+  if (!name) { alert('Please enter a name.'); return; }
+  const id = document.getElementById('inv-edit-id').value || invUid();
+  const now = new Date().toISOString();
+  const item = {
+    id, name,
+    category:    document.getElementById('inv-category').value,
+    brand:       document.getElementById('inv-brand').value.trim(),
+    model:       document.getElementById('inv-model').value.trim(),
+    serial:      document.getElementById('inv-serial').value.trim(),
+    location:    document.getElementById('inv-location').value.trim(),
+    purchaseDate:document.getElementById('inv-date').value,
+    value:       document.getElementById('inv-value').value,
+    condition:   document.getElementById('inv-condition').value,
+    photo:       document.getElementById('inv-photo').value.trim(),
+    photoRef:    document.getElementById('inv-photo-ref').value.trim(),
+    notes:       document.getElementById('inv-notes').value.trim(),
+    addedDate:   now, updatedDate: now
+  };
+  const idx = invStore[invSub].findIndex(x=>x.id===id);
+  if (idx>=0) { item.addedDate=invStore[invSub][idx].addedDate; invStore[invSub][idx]=item; }
+  else invStore[invSub].unshift(item);
+  invSave();
+  invCloseModal('inv-modal-item');
+  renderInv();
+}
+
+function invDelete(id) {
+  if (!confirm('Delete this item?')) return;
+  invStore[invSub] = invStore[invSub].filter(x=>x.id!==id);
+  invSave(); renderInv();
+}
+
+function invSave() {
+  localStorage.setItem('paradise_home_inv',  JSON.stringify(invStore.home));
+  localStorage.setItem('paradise_owner_inv', JSON.stringify(invStore.owner));
+}
+
+function invExport() {
+  const blob = new Blob([JSON.stringify({home:invStore.home,owner:invStore.owner},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`paradise-inventory-${new Date().toISOString().slice(0,10)}.json`; a.click();
+}
+
+function invImport(event) {
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try {
+      const data=JSON.parse(e.target.result);
+      const homeItems=Array.isArray(data)?data:(data.home||[]);
+      const ownerItems=Array.isArray(data)?[]:(data.owner||[]);
+      if(!confirm(`Import ${homeItems.length} home + ${ownerItems.length} owner items? Duplicates will be skipped.`)) return;
+      const mergeInto=(target,incoming)=>{ const ids=new Set(target.map(x=>x.id)); incoming.forEach(it=>{if(!ids.has(it.id))target.push(it);}); };
+      mergeInto(invStore.home,homeItems); mergeInto(invStore.owner,ownerItems);
+      invSave(); renderInv();
+    } catch { alert('Invalid inventory file.'); }
+  };
+  reader.readAsText(file); event.target.value='';
+}
+
+function invCompare(id) {
+  const it=invStore[invSub].find(x=>x.id===id); if(!it) return;
+  document.getElementById('inv-compare-subtitle').textContent=`${it.name} · Before / After comparison`;
+  document.getElementById('inv-compare-panels').innerHTML=`
+    <div class="compare-panel">
+      <div class="compare-panel-label">📸 Current</div>
+      ${it.photo?`<img src="${invEsc(it.photo)}" alt="Current" onerror="this.style.display='none'">`:`<div class="compare-photo-placeholder">📷</div>`}
+      <div class="compare-panel-name">${invEsc(it.name)}</div>
+      <div class="compare-panel-meta">Condition: ${invEsc(it.condition||'—')}</div>
+    </div>
+    <div class="compare-panel">
+      <div class="compare-panel-label">🔄 Reference</div>
+      ${it.photoRef?`<img src="${invEsc(it.photoRef)}" alt="Reference" onerror="this.style.display='none'">`:`<div class="compare-photo-placeholder">🖼️</div>`}
+      <div class="compare-panel-name">Original Condition</div>
+      <div class="compare-panel-meta">${it.purchaseDate?`Purchased: ${it.purchaseDate}`:'No purchase date'}</div>
+    </div>`;
+  const details=[it.brand&&`Brand: ${it.brand}`,it.model&&`Model: ${it.model}`,it.value&&`Value: $${parseFloat(it.value).toLocaleString()}`,it.notes&&`Notes: ${it.notes}`].filter(Boolean).join(' · ');
+  document.getElementById('inv-compare-diff').innerHTML=details?`<div style="background:var(--accentBg);border:1px solid var(--yellowBorder);border-radius:10px;padding:12px;font-size:13px;color:var(--muted);line-height:1.6;">${invEsc(details)}</div>`:'';
+  invOpenModal('inv-modal-compare');
+}
+
+function invViewPhoto(url) { document.getElementById('inv-photo-viewer').src=url; invOpenModal('inv-modal-photo'); }
+function invOpenModal(id)  { document.getElementById(id).classList.add('open'); }
+function invCloseModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ── Analytics ─────────────────────────────────────────────────────
+let analyticsData = null;
+let gaPeriod = '7d';
+
+async function loadAnalytics() {
+  setText('ga-rt-users', '…');
+  const r = await w('/api/analytics').catch(() => null);
+  if (!r?.ok) {
+    const msg = r?.error || 'Failed to load analytics';
+    setHTML('ga-metrics', `<div style="grid-column:1/-1;padding:20px;text-align:center;color:var(--muted);font-size:13px;">${msg}</div>`);
+    return;
+  }
+  analyticsData = r;
+  updateAnalytics();
+}
+
+function gaSetPeriod(p) {
+  gaPeriod = p;
+  ['7d','30d','90d'].forEach(x => {
+    document.getElementById(`ga-p-${x.replace('d','')}`)?.classList.toggle('active', x === p);
+  });
+  updateAnalytics();
+}
+
+function gaFmt(n) {
+  n = Math.round(n);
+  return n >= 10000 ? (n/1000).toFixed(0)+'k' : n >= 1000 ? (n/1000).toFixed(1)+'k' : String(n);
+}
+
+function gaFmtDur(secs) {
+  const s = Math.round(secs), m = Math.floor(s/60), rem = s%60;
+  return m>0 ? `${m}m ${rem}s` : `${rem}s`;
+}
+
+const CH_COLORS = {
+  'Organic Search':'#34a853','Direct':'#4285f4','Referral':'#fbbc05',
+  'Paid Search':'#ea4335','Organic Social':'#e040fb','Email':'var(--accent)',
+  'Unassigned':'var(--muted2)',
+};
+const DEV_ICONS = { mobile:'📱', desktop:'💻', tablet:'📟' };
+
+function gaBarRows(rows, labelKey, valKey, color) {
+  if (!rows?.length) return '<div class="empty">No data</div>';
+  const max = Math.max(...rows.map(r => r[valKey]), 1);
+  return rows.map(r => {
+    const pct = Math.round((r[valKey]/max)*100);
+    const c   = color || CH_COLORS[r[labelKey]] || 'var(--muted)';
+    return `<div class="ga-row">
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+          <span class="ga-row-label">${r[labelKey]||'(other)'}</span>
+          <span class="ga-row-count">${gaFmt(r[valKey])}</span>
+        </div>
+        <div class="ga-bar-wrap"><div class="ga-bar" style="width:${pct}%;background:${c};"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateAnalytics() {
+  if (!analyticsData) return;
+  const d = analyticsData;
+
+  setText('ga-rt-users', d.realtime?.activeUsers ?? '0');
+
+  const s = d.summary?.[gaPeriod] || {};
+  setText('ga-sessions', gaFmt(s.sessions||0));
+  setText('ga-users',    gaFmt(s.totalUsers||0));
+  setText('ga-duration', gaFmtDur(s.averageSessionDuration||0));
+  setText('ga-bounce',   s.bounceRate ? `${Math.round(s.bounceRate*100)}%` : '—');
+
+  // Top pages — clean up page titles
+  const pages = (d.topPages||[]).map(p => ({
+    ...p,
+    pageTitle: (p.pageTitle||p.pagePath||'/').replace(/ [|—–-]+ Paradise.*/i,'').trim() || p.pagePath,
+  }));
+  setHTML('ga-pages', gaBarRows(pages, 'pageTitle', 'sessions', 'var(--accent)'));
+
+  setHTML('ga-channels', gaBarRows(d.channels||[], 'sessionDefaultChannelGrouping', 'sessions'));
+
+  // Devices with icons
+  const totalDev = (d.devices||[]).reduce((s,r)=>s+r.sessions,0)||1;
+  setHTML('ga-devices', (d.devices||[]).length
+    ? (d.devices||[]).map(r => {
+        const pct = Math.round((r.sessions/totalDev)*100);
+        const icon = DEV_ICONS[r.deviceCategory]||'🖥️';
+        return `<div class="ga-row">
+          <span style="font-size:20px;flex-shrink:0;">${icon}</span>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <span class="ga-row-label">${r.deviceCategory||'other'}</span>
+              <span class="ga-row-count">${pct}%</span>
+            </div>
+            <div class="ga-bar-wrap"><div class="ga-bar" style="width:${pct}%;background:#7fd0ff;"></div></div>
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="empty">No data</div>');
+}
+
 // ── Boot ──────────────────────────────────────────────────────────
 applyTheme(localStorage.getItem('paradise-theme') || 'dark');
 updatePeakBanners();
 updateTimeline();
 renderTreatments();
+invBuildFilters();
+renderInv();
 refresh();
 setInterval(refresh, 30000);
 </script>

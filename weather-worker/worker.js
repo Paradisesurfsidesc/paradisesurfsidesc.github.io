@@ -825,6 +825,121 @@ async function handleDailyCron(env) {
   }
 }
 
+// ── /api/analytics ────────────────────────────────────────────────────────────
+// GA4 Property 522536797. Secrets: GA4_CLIENT_EMAIL, GA4_PRIVATE_KEY (PKCS8 PEM)
+const GA4_PROPERTY = '522536797';
+
+async function getGoogleToken(email, pemKey) {
+  const now  = Math.floor(Date.now() / 1000);
+  const b64u = obj => btoa(JSON.stringify(obj)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  const hdr  = b64u({ alg:'RS256', typ:'JWT' });
+  const pay  = b64u({
+    iss: email, sub: email,
+    scope: 'https://www.googleapis.com/auth/analytics.readonly',
+    aud:   'https://oauth2.googleapis.com/token',
+    iat:   now, exp: now + 3600,
+  });
+  const sigInput = `${hdr}.${pay}`;
+  const pemBody  = pemKey.replace(/-----[^-]+-----/g,'').replace(/\s/g,'');
+  const keyDer   = Uint8Array.from(atob(pemBody), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey(
+    'pkcs8', keyDer.buffer, { name:'RSASSA-PKCS1-v1_5', hash:'SHA-256' }, false, ['sign']
+  );
+  const sig    = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(sigInput));
+  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type':'application/x-www-form-urlencoded' },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${sigInput}.${sigB64}`,
+  });
+  const d = await res.json();
+  if (!d.access_token) throw new Error(d.error_description || d.error || 'Token exchange failed');
+  return d.access_token;
+}
+
+async function ga4Post(token, url, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization:`Bearer ${token}`, 'Content-Type':'application/json' },
+    body: JSON.stringify(body),
+  });
+  return r.ok ? r.json() : r.json().then(e => ({ _err: `GA4 ${r.status}: ${e?.error?.message || ''}` }));
+}
+
+function ga4Rows(report, dimNames, metricNames) {
+  return (report?.rows || []).map(row => {
+    const out = {};
+    dimNames.forEach((d, i)    => { out[d] = row.dimensionValues?.[i]?.value ?? ''; });
+    metricNames.forEach((m, i) => { out[m] = parseFloat(row.metricValues?.[i]?.value ?? '0') || 0; });
+    return out;
+  });
+}
+
+async function handleAnalytics(env) {
+  if (!env.GA4_CLIENT_EMAIL || !env.GA4_PRIVATE_KEY) {
+    return { ok: false, error: 'GA4_CLIENT_EMAIL and GA4_PRIVATE_KEY secrets required' };
+  }
+  const token = await getGoogleToken(env.GA4_CLIENT_EMAIL, env.GA4_PRIVATE_KEY);
+  const base  = `https://analyticsdata.googleapis.com/v1beta/properties/${GA4_PROPERTY}`;
+
+  const [summary, pages, channels, devices, realtime] = await Promise.all([
+    ga4Post(token, `${base}:runReport`, {
+      dateRanges: [
+        { startDate:'7daysAgo',  endDate:'today', name:'7d' },
+        { startDate:'30daysAgo', endDate:'today', name:'30d' },
+        { startDate:'90daysAgo', endDate:'today', name:'90d' },
+      ],
+      metrics: [
+        { name:'sessions' }, { name:'totalUsers' }, { name:'newUsers' },
+        { name:'averageSessionDuration' }, { name:'bounceRate' }, { name:'screenPageViews' },
+      ],
+    }),
+    ga4Post(token, `${base}:runReport`, {
+      dateRanges: [{ startDate:'30daysAgo', endDate:'today' }],
+      dimensions: [{ name:'pagePath' }, { name:'pageTitle' }],
+      metrics:    [{ name:'sessions' }, { name:'screenPageViews' }],
+      orderBys:   [{ metric:{ metricName:'sessions' }, desc:true }],
+      limit: 8,
+    }),
+    ga4Post(token, `${base}:runReport`, {
+      dateRanges: [{ startDate:'30daysAgo', endDate:'today' }],
+      dimensions: [{ name:'sessionDefaultChannelGrouping' }],
+      metrics:    [{ name:'sessions' }, { name:'totalUsers' }],
+      orderBys:   [{ metric:{ metricName:'sessions' }, desc:true }],
+    }),
+    ga4Post(token, `${base}:runReport`, {
+      dateRanges: [{ startDate:'30daysAgo', endDate:'today' }],
+      dimensions: [{ name:'deviceCategory' }],
+      metrics:    [{ name:'sessions' }],
+      orderBys:   [{ metric:{ metricName:'sessions' }, desc:true }],
+    }),
+    ga4Post(token, `${base}:runRealtimeReport`, {
+      metrics: [{ name:'activeUsers' }],
+    }),
+  ]);
+
+  // Multi-dateRange summary: each row carries a 'dateRange' dimension value matching the name we set
+  const metricKeys = ['sessions','totalUsers','newUsers','averageSessionDuration','bounceRate','screenPageViews'];
+  const summaryMap = {};
+  (summary?.rows || []).forEach(row => {
+    const rangeName = row.dimensionValues?.[0]?.value; // "7d" | "30d" | "90d"
+    if (!rangeName) return;
+    const vals = {};
+    metricKeys.forEach((k, i) => { vals[k] = parseFloat(row.metricValues?.[i]?.value ?? '0') || 0; });
+    summaryMap[rangeName] = vals;
+  });
+
+  return {
+    ok:       true,
+    summary:  summaryMap,
+    topPages: ga4Rows(pages,    ['pagePath','pageTitle'], ['sessions','screenPageViews']),
+    channels: ga4Rows(channels, ['sessionDefaultChannelGrouping'], ['sessions','totalUsers']),
+    devices:  ga4Rows(devices,  ['deviceCategory'], ['sessions']),
+    realtime: { activeUsers: parseInt(realtime?.rows?.[0]?.metricValues?.[0]?.value ?? '0') || 0 },
+  };
+}
+
 // ── Main handler ──────────────────────────────────────────────────────────────
 export default {
   async scheduled(event, env) {
@@ -911,6 +1026,10 @@ export default {
       if (pathname === '/api/feedback') {
         if (request.method !== 'POST') return json({ ok: false, error: 'POST required' }, 405);
         return json(await handleFeedback(await request.text(), env));
+      }
+
+      if (pathname === '/api/analytics') {
+        return json(await handleAnalytics(env));
       }
 
       return json({ ok: false, error: 'Not found' }, 404);
