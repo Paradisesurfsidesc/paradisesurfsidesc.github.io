@@ -1839,18 +1839,31 @@ function renderTreatments() {
   </div>`).join('');
 }
 
+// ── Rain correlation helper ───────────────────────────────────────
+function rainInPreceding(ts, days) {
+  if (!rainData.length) return 0;
+  const date = new Date(ts);
+  const cutoff = new Date(date.getTime() - days * 86400000);
+  return Math.round(rainData.reduce((sum, d) => {
+    if (!d.date || !d.rain_in) return sum;
+    const rd = new Date(d.date + 'T12:00:00');
+    return (rd >= cutoff && rd <= date) ? sum + d.rain_in : sum;
+  }, 0) * 100) / 100;
+}
+
 // ── Chemistry Season Report ───────────────────────────────────────
 function renderChemReport() {
   const el = document.getElementById('chem-report-content');
   if (!el) return;
   const sensor = sensorLog;
   const manual = chemLog;
-  if (!sensor.length && !manual.length) {
-    el.innerHTML = '<div class="empty">No readings logged yet. Sensor data is recorded automatically every 5 minutes while this dashboard is open and the Atlas sensor is online.</div>';
+  if (!sensor.length && !manual.length && !svcVisits.length) {
+    el.innerHTML = '<div class="empty">No readings logged yet. Sensor data is recorded automatically every 30 minutes while this dashboard is open and the Atlas sensor is online.</div>';
     return;
   }
   let html = '';
-  // ── Sensor readings
+
+  // Sensor summary + out-of-range runs
   if (sensor.length) {
     const orpR = sensor.filter(r => r.orp !== null);
     const phR  = sensor.filter(r => r.ph  !== null);
@@ -1860,116 +1873,147 @@ function renderChemReport() {
     const phN  = phR.filter(r => evalPh(r.ph)  === 'normal').length;
     const phL  = phR.filter(r => evalPh(r.ph)  === 'low').length;
     const phH  = phR.filter(r => evalPh(r.ph)  === 'high').length;
-    const pOrp = n => orpR.length ? Math.round(n / orpR.length * 100) + '%' : '—';
-    const pPh  = n => phR.length  ? Math.round(n / phR.length  * 100) + '%' : '—';
-    const since = sensor.length ? new Date(sensor[sensor.length - 1].ts).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}) : '—';
-    // Detect out-of-range events (leading edge of each bad run, using current thresholds)
-    const outEvents = [];
-    let prevBad = false;
+    const pOrp = n => orpR.length ? Math.round(n / orpR.length * 100) + '%' : '---';
+    const pPh  = n => phR.length  ? Math.round(n / phR.length  * 100) + '%' : '---';
+    const since = new Date(sensor[sensor.length - 1].ts).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+
+    // Build out-of-range runs with rain context and recovery time
+    const runs = [];
+    let run = null;
     sensor.slice().reverse().forEach(r => {
       const bad = evalOrp(r.orp) !== 'normal' || evalPh(r.ph) !== 'normal';
-      if (bad && !prevBad) outEvents.push(r);
-      prevBad = bad;
-    });
-    outEvents.reverse(); // most recent first
-    html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:10px;">
-      Atlas Sensor · ${sensor.length} readings · Since ${since}
-    </div>
-    <div class="chem-report-grid">
-      <div class="crg-stat">
-        <div class="crg-lbl">ORP</div>
-        <div class="crg-bar"><div class="crg-fill" style="width:${pOrp(orpN)}"></div></div>
-        <div class="crg-nums">
-          <span style="color:var(--green)">${pOrp(orpN)} normal</span>
-          <span style="color:var(--accent)">${pOrp(orpL)} low</span>
-          <span style="color:var(--red)">${pOrp(orpH)} high</span>
-        </div>
-        <div class="crg-sub">${orpR.length} readings · ${thresholds.orp_low}–${thresholds.orp_high} mV</div>
-      </div>
-      <div class="crg-stat">
-        <div class="crg-lbl">pH</div>
-        <div class="crg-bar"><div class="crg-fill" style="width:${pPh(phN)}"></div></div>
-        <div class="crg-nums">
-          <span style="color:var(--green)">${pPh(phN)} normal</span>
-          <span style="color:var(--accent)">${pPh(phL)} low</span>
-          <span style="color:var(--red)">${pPh(phH)} high</span>
-        </div>
-        <div class="crg-sub">${phR.length} readings · ${thresholds.ph_low}–${thresholds.ph_high}</div>
-      </div>
-    </div>`;
-    if (outEvents.length) {
-      html += `<div style="margin-top:12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:6px;">
-        ${outEvents.length} out-of-range event${outEvents.length !== 1 ? 's' : ''} detected
-      </div>
-      ${outEvents.slice(0, 10).map(r => {
+      if (bad && !run) {
         const os = evalOrp(r.orp), ps = evalPh(r.ph);
         const issues = [];
-        if (os === 'low')  issues.push(`ORP low · ${r.orp} mV`);
-        if (os === 'high') issues.push(`ORP high · ${r.orp} mV`);
-        if (ps === 'low')  issues.push(`pH low · ${r.ph !== null ? r.ph.toFixed(2) : '—'}`);
-        if (ps === 'high') issues.push(`pH high · ${r.ph !== null ? r.ph.toFixed(2) : '—'}`);
-        return `<div class="treat-entry">
-          <span class="treat-badge" style="background:var(--redBg);border-color:var(--redBorder);color:var(--red);">⚠</span>
-          <span class="treat-note">${issues.join(' · ')}</span>
-          <span class="treat-date">${new Date(r.ts).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>
-        </div>`;
-      }).join('')}
-      ${outEvents.length > 10 ? `<div style="font-size:12px;color:var(--muted2);padding:6px 0;">+ ${outEvents.length - 10} more — export CSV for full list</div>` : ''}`;
+        if (os === 'low')  issues.push('ORP low · ' + r.orp + ' mV');
+        if (os === 'high') issues.push('ORP high · ' + r.orp + ' mV');
+        if (ps === 'low')  issues.push('pH low · ' + (r.ph !== null ? r.ph.toFixed(2) : '--'));
+        if (ps === 'high') issues.push('pH high · ' + (r.ph !== null ? r.ph.toFixed(2) : '--'));
+        run = {startTs: r.ts, endTs: null, issues, rain: rainInPreceding(r.ts, 3)};
+      } else if (!bad && run) {
+        run.endTs = r.ts;
+        run.durHrs = Math.round((new Date(r.ts) - new Date(run.startTs)) / 3600000);
+        runs.push(run); run = null;
+      }
+    });
+    if (run) { run.endTs = null; run.durHrs = null; runs.push(run); }
+    runs.reverse();
+
+    html += '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:10px;">Atlas Sensor · ' + sensor.length + ' readings · Since ' + since + '</div>'
+      + '<div class="chem-report-grid">'
+      + '<div class="crg-stat"><div class="crg-lbl">ORP</div>'
+      + '<div class="crg-bar"><div class="crg-fill" style="width:' + pOrp(orpN) + '"></div></div>'
+      + '<div class="crg-nums"><span style="color:var(--green)">' + pOrp(orpN) + ' normal</span><span style="color:var(--accent)">' + pOrp(orpL) + ' low</span><span style="color:var(--red)">' + pOrp(orpH) + ' high</span></div>'
+      + '<div class="crg-sub">' + orpR.length + ' readings · ' + thresholds.orp_low + '–' + thresholds.orp_high + ' mV</div></div>'
+      + '<div class="crg-stat"><div class="crg-lbl">pH</div>'
+      + '<div class="crg-bar"><div class="crg-fill" style="width:' + pPh(phN) + '"></div></div>'
+      + '<div class="crg-nums"><span style="color:var(--green)">' + pPh(phN) + ' normal</span><span style="color:var(--accent)">' + pPh(phL) + ' low</span><span style="color:var(--red)">' + pPh(phH) + ' high</span></div>'
+      + '<div class="crg-sub">' + phR.length + ' readings · ' + thresholds.ph_low + '–' + thresholds.ph_high + '</div></div>'
+      + '</div>';
+
+    if (runs.length) {
+      const weatherDriven = runs.filter(r => r.rain >= 0.25).length;
+      html += '<div style="margin-top:12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:6px;">'
+        + runs.length + ' out-of-range event' + (runs.length !== 1 ? 's' : '') + ' · ' + weatherDriven + ' weather-influenced · ' + (runs.length - weatherDriven) + ' no rain</div>'
+        + runs.slice(0, 10).map(function(r) {
+          var weatherTag = r.rain >= 0.25
+            ? '<span style="font-size:11px;background:rgba(127,208,255,0.15);border:1px solid rgba(127,208,255,0.3);color:rgba(127,208,255,0.9);border-radius:99px;padding:1px 7px;margin-left:6px;">🌧 ' + r.rain + '"</span>'
+            : '<span style="font-size:11px;background:var(--redBg);border:1px solid var(--redBorder);color:var(--red);border-radius:99px;padding:1px 7px;margin-left:6px;">no rain</span>';
+          var durStr = r.durHrs !== null ? ' · recovered in ' + r.durHrs + 'h' : ' · ongoing';
+          return '<div class="treat-entry">'
+            + '<span class="treat-badge" style="background:var(--redBg);border-color:var(--redBorder);color:var(--red);">⚠</span>'
+            + '<span class="treat-note">' + r.issues.join(' · ') + weatherTag + '<span style="font-size:11px;color:var(--muted2);">' + durStr + '</span></span>'
+            + '<span class="treat-date">' + new Date(r.startTs).toLocaleDateString('en-US',{month:'short',day:'numeric'}) + '</span>'
+            + '</div>';
+        }).join('')
+        + (runs.length > 10 ? '<div style="font-size:12px;color:var(--muted2);padding:6px 0;">+ ' + (runs.length - 10) + ' more — export CSV for full list</div>' : '');
     } else {
       html += '<div style="font-size:13px;color:var(--green);margin-top:10px;">✓ No out-of-range events in logged sensor readings</div>';
     }
   }
-  // ── Manual readings
-  if (manual.length) {
-    const withCl = manual.filter(r => r.cl !== null && r.cl !== undefined);
-    const withPh = manual.filter(r => r.ph !== null && r.ph !== undefined);
-    const clOk   = withCl.filter(r => r.cl >= thresholds.cl_low && r.cl <= thresholds.cl_high).length;
-    const phOk   = withPh.filter(r => r.ph >= thresholds.ph_low && r.ph <= thresholds.ph_high).length;
-    const pCl = n => withCl.length ? Math.round(n / withCl.length * 100) + '%' : '—';
-    const pPh = n => withPh.length ? Math.round(n / withPh.length * 100) + '%' : '—';
-    const since = manual.length ? new Date(manual[manual.length - 1].date).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}) : '—';
-    const badManual = manual.filter(r =>
-      (r.cl !== null && r.cl !== undefined && !(r.cl >= thresholds.cl_low && r.cl <= thresholds.cl_high)) ||
-      (r.ph !== null && r.ph !== undefined && !(r.ph >= thresholds.ph_low && r.ph <= thresholds.ph_high))
-    );
-    html += `<hr style="margin:14px 0;">
-    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:10px;">
-      Manual Readings · ${manual.length} entries · Since ${since}
-    </div>
-    <div class="chem-report-grid">
-      <div class="crg-stat">
-        <div class="crg-lbl">Free Cl</div>
-        <div class="crg-bar"><div class="crg-fill" style="width:${pCl(clOk)}"></div></div>
-        <div class="crg-nums">
-          <span style="color:var(--green)">${pCl(clOk)} in range</span>
-          <span style="color:var(--red)">${pCl(withCl.length - clOk)} out</span>
-        </div>
-        <div class="crg-sub">${withCl.length} readings · target ${thresholds.cl_low}–${thresholds.cl_high} ppm</div>
-      </div>
-      <div class="crg-stat">
-        <div class="crg-lbl">pH</div>
-        <div class="crg-bar"><div class="crg-fill" style="width:${pPh(phOk)}"></div></div>
-        <div class="crg-nums">
-          <span style="color:var(--green)">${pPh(phOk)} in range</span>
-          <span style="color:var(--red)">${pPh(withPh.length - phOk)} out</span>
-        </div>
-        <div class="crg-sub">${withPh.length} readings · target ${thresholds.ph_low}–${thresholds.ph_high}</div>
-      </div>
-    </div>
-    ${badManual.length ? `<div style="margin-top:12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:6px;">
-      Out-of-range manual readings (${badManual.length})
-    </div>
-    ${badManual.slice(0, 10).map(r => {
-      const issues = [];
-      if (r.cl !== null && r.cl !== undefined && !(r.cl >= thresholds.cl_low && r.cl <= thresholds.cl_high)) issues.push(`Cl ${r.cl} ppm`);
-      if (r.ph !== null && r.ph !== undefined && !(r.ph >= thresholds.ph_low && r.ph <= thresholds.ph_high)) issues.push(`pH ${r.ph}`);
-      return `<div class="treat-entry">
-        <span class="treat-badge" style="background:var(--redBg);border-color:var(--redBorder);color:var(--red);">⚠</span>
-        <span class="treat-note">${issues.join(' · ')}${r.notes ? ' · ' + r.notes : ''}</span>
-        <span class="treat-date">${new Date(r.date).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>
-      </div>`;
-    }).join('')}` : ''}`;
+
+  // PM Accountability (Southstrand)
+  var pmVisits = svcVisits.filter(function(v) { return (v.cl !== null && v.cl !== undefined) || (v.ph !== null && v.ph !== undefined); });
+  if (pmVisits.length) {
+    var withCl  = pmVisits.filter(function(v) { return v.cl !== null && v.cl !== undefined; });
+    var withPh  = pmVisits.filter(function(v) { return v.ph !== null && v.ph !== undefined; });
+    var clOk    = withCl.filter(function(v) { return v.cl >= thresholds.cl_low && v.cl <= thresholds.cl_high; }).length;
+    var phOk    = withPh.filter(function(v) { return v.ph >= thresholds.ph_low && v.ph <= thresholds.ph_high; }).length;
+    var pCl = function(n) { return withCl.length ? Math.round(n / withCl.length * 100) + '%' : '---'; };
+    var pPh = function(n) { return withPh.length ? Math.round(n / withPh.length * 100) + '%' : '---'; };
+    var enriched = pmVisits.map(function(v) {
+      var rain = rainInPreceding(v.date, 3);
+      var clBad = v.cl !== null && v.cl !== undefined && !(v.cl >= thresholds.cl_low && v.cl <= thresholds.cl_high);
+      var phBad = v.ph !== null && v.ph !== undefined && !(v.ph >= thresholds.ph_low && v.ph <= thresholds.ph_high);
+      var anyBad = clBad || phBad;
+      return Object.assign({}, v, {rain: rain, clBad: clBad, phBad: phBad, anyBad: anyBad, weatherDriven: anyBad && rain >= 0.25});
+    });
+    var pmFails = enriched.filter(function(v) { return v.anyBad; });
+    var pmWeatherFails = pmFails.filter(function(v) { return v.weatherDriven; });
+    var pmCleanFails   = pmFails.filter(function(v) { return !v.weatherDriven; });
+    var since = new Date(pmVisits[pmVisits.length - 1].date).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+
+    html += '<hr style="margin:14px 0;">'
+      + '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:10px;">Southstrand PM · ' + pmVisits.length + ' visits logged · Since ' + since + '</div>'
+      + '<div class="chem-report-grid">'
+      + '<div class="crg-stat"><div class="crg-lbl">Free Cl at visit</div>'
+      + '<div class="crg-bar"><div class="crg-fill" style="width:' + pCl(clOk) + '"></div></div>'
+      + '<div class="crg-nums"><span style="color:var(--green)">' + pCl(clOk) + ' in range</span><span style="color:var(--red)">' + pCl(withCl.length - clOk) + ' out</span></div>'
+      + '<div class="crg-sub">' + withCl.length + ' readings · target ' + thresholds.cl_low + '–' + thresholds.cl_high + ' ppm</div></div>'
+      + '<div class="crg-stat"><div class="crg-lbl">pH at visit</div>'
+      + '<div class="crg-bar"><div class="crg-fill" style="width:' + pPh(phOk) + '"></div></div>'
+      + '<div class="crg-nums"><span style="color:var(--green)">' + pPh(phOk) + ' in range</span><span style="color:var(--red)">' + pPh(withPh.length - phOk) + ' out</span></div>'
+      + '<div class="crg-sub">' + withPh.length + ' readings · target ' + thresholds.ph_low + '–' + thresholds.ph_high + '</div></div>'
+      + '</div>';
+
+    if (pmFails.length) {
+      html += '<div style="margin-top:10px;font-size:12px;color:var(--muted2);">'
+        + '<span style="color:var(--red);font-weight:700;">' + pmCleanFails.length + ' PM-attributable</span>'
+        + ' · <span style="color:rgba(127,208,255,0.9);font-weight:700;">' + pmWeatherFails.length + ' weather-influenced</span>'
+        + ' <span style="color:var(--muted2);">(≥0.25" rain in prior 3 days)</span></div>'
+        + '<div style="margin-top:8px;">'
+        + enriched.filter(function(v) { return v.anyBad; }).slice(0, 10).map(function(v) {
+          var issues = [];
+          if (v.clBad) issues.push('Cl ' + v.cl + ' ppm');
+          if (v.phBad) issues.push('pH ' + v.ph);
+          var tag = v.weatherDriven
+            ? '<span style="font-size:11px;background:rgba(127,208,255,0.15);border:1px solid rgba(127,208,255,0.3);color:rgba(127,208,255,0.9);border-radius:99px;padding:1px 7px;margin-left:6px;">🌧 ' + v.rain + '"</span>'
+            : '<span style="font-size:11px;background:var(--redBg);border:1px solid var(--redBorder);color:var(--red);border-radius:99px;padding:1px 7px;margin-left:6px;">PM</span>';
+          return '<div class="treat-entry">'
+            + '<span class="treat-badge" style="background:var(--redBg);border-color:var(--redBorder);color:var(--red);">⚠</span>'
+            + '<span class="treat-note">' + issues.join(' · ') + tag + (v.notes ? ' · ' + v.notes : '') + '</span>'
+            + '<span class="treat-date">' + new Date(v.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}) + '</span>'
+            + '</div>';
+        }).join('')
+        + '</div>';
+    } else {
+      html += '<div style="font-size:13px;color:var(--green);margin-top:10px;">✓ All recorded visits found chemistry in range</div>';
+    }
   }
+
+  // Manual readings summary
+  if (manual.length) {
+    var mWithCl = manual.filter(function(r) { return r.cl !== null && r.cl !== undefined; });
+    var mWithPh = manual.filter(function(r) { return r.ph !== null && r.ph !== undefined; });
+    var mClOk   = mWithCl.filter(function(r) { return r.cl >= thresholds.cl_low && r.cl <= thresholds.cl_high; }).length;
+    var mPhOk   = mWithPh.filter(function(r) { return r.ph >= thresholds.ph_low && r.ph <= thresholds.ph_high; }).length;
+    var mpCl = function(n) { return mWithCl.length ? Math.round(n / mWithCl.length * 100) + '%' : '---'; };
+    var mpPh = function(n) { return mWithPh.length ? Math.round(n / mWithPh.length * 100) + '%' : '---'; };
+    var msince = new Date(manual[manual.length - 1].date).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+    html += '<hr style="margin:14px 0;">'
+      + '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:10px;">Manual Readings · ' + manual.length + ' entries · Since ' + msince + '</div>'
+      + '<div class="chem-report-grid">'
+      + '<div class="crg-stat"><div class="crg-lbl">Free Cl</div>'
+      + '<div class="crg-bar"><div class="crg-fill" style="width:' + mpCl(mClOk) + '"></div></div>'
+      + '<div class="crg-nums"><span style="color:var(--green)">' + mpCl(mClOk) + ' in range</span><span style="color:var(--red)">' + mpCl(mWithCl.length - mClOk) + ' out</span></div>'
+      + '<div class="crg-sub">' + mWithCl.length + ' readings · target ' + thresholds.cl_low + '–' + thresholds.cl_high + ' ppm</div></div>'
+      + '<div class="crg-stat"><div class="crg-lbl">pH</div>'
+      + '<div class="crg-bar"><div class="crg-fill" style="width:' + mpPh(mPhOk) + '"></div></div>'
+      + '<div class="crg-nums"><span style="color:var(--green)">' + mpPh(mPhOk) + ' in range</span><span style="color:var(--red)">' + mpPh(mWithPh.length - mPhOk) + ' out</span></div>'
+      + '<div class="crg-sub">' + mWithPh.length + ' readings · target ' + thresholds.ph_low + '–' + thresholds.ph_high + '</div></div>'
+      + '</div>';
+  }
+
   el.innerHTML = html;
 }
 
