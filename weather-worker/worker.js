@@ -224,24 +224,27 @@ async function handleRainHistory(stationId, token) {
     const j      = dayResps[i];
     const obsArr = Array.isArray(j?.obs) ? j.obs : Array.isArray(j?.obs?.obs) ? j.obs.obs : null;
 
-    if (!obsArr?.length) return { date, rain_in: 0, is_rain_day: false, max_temp_f: null, min_temp_f: null };
+    if (!obsArr?.length) return { date, rain_in: 0, is_rain_day: false, max_temp_f: null, min_temp_f: null, max_uv: null };
 
-    let totalMm = 0, maxC = -Infinity, minC = Infinity;
+    let totalMm = 0, maxC = -Infinity, minC = Infinity, maxUV = -Infinity;
     for (const obs of obsArr) {
       if (Array.isArray(obs)) {
-        // v1 array: [7]=temp_c  [12]=precip_mm  [18]=precip_daily_mm
+        // v1 array: [7]=temp_c  [10]=uv  [12]=precip_mm
         const r = Number(obs[12]); if (Number.isFinite(r)) totalMm += r;
         const t = Number(obs[7]);  if (Number.isFinite(t)) { if (t > maxC) maxC = t; if (t < minC) minC = t; }
+        const u = Number(obs[10]); if (Number.isFinite(u) && u > maxUV) maxUV = u;
       } else if (obs && typeof obs === 'object') {
         const r = Number(obs.precip ?? obs.rain_mm); if (Number.isFinite(r)) totalMm += r;
         const t = Number(obs.air_temperature);       if (Number.isFinite(t)) { if (t > maxC) maxC = t; if (t < minC) minC = t; }
+        const u = Number(obs.uv ?? obs.uv_index);    if (Number.isFinite(u) && u > maxUV) maxUV = u;
       }
     }
 
     const rain_in    = Math.round(totalMm * 0.03937 * 100) / 100;
     const max_temp_f = maxC > -Infinity ? Math.round(maxC * 9 / 5 + 32) : null;
     const min_temp_f = minC <  Infinity ? Math.round(minC * 9 / 5 + 32) : null;
-    return { date, rain_in, is_rain_day: rain_in > 0.01, max_temp_f, min_temp_f };
+    const max_uv     = maxUV > -Infinity ? Math.round(maxUV * 10) / 10 : null;
+    return { date, rain_in, is_rain_day: rain_in > 0.01, max_temp_f, min_temp_f, max_uv };
   }).reverse(); // oldest first
 
   return { ok: true, data };
