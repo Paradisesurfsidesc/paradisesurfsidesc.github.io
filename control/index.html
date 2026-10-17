@@ -513,6 +513,15 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 }
 .btn-sm:active { opacity: 0.8; }
 
+/* ── Chemistry Season Report ── */
+.chem-report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crg-stat { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 12px; border: 1px solid var(--cardBorder); }
+.crg-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted2); margin-bottom: 8px; }
+.crg-bar { height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+.crg-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width 0.4s ease; }
+.crg-nums { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 700; }
+.crg-sub { font-size: 11px; color: var(--muted2); margin-top: 4px; }
+
 /* ── Inventory modals ── */
 .inv-modal-bg {
   position: fixed; inset: 0; z-index: 200;
@@ -894,6 +903,17 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
   </div>
 
   <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div class="card-label" style="margin-bottom:0;">Chemistry Season Report</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-sm btn-glass" onclick="exportChemCSV()">⬇ CSV</button>
+        <button class="btn-sm btn-glass" onclick="clearSensorLog()" title="Clear auto-logged sensor history">🗑</button>
+      </div>
+    </div>
+    <div id="chem-report-content"><div class="empty">No readings logged yet. Sensor data is recorded automatically every 5 minutes while this dashboard is open and the Atlas sensor is online.</div></div>
+  </div>
+
+  <div class="card">
     <div class="card-label" style="margin-bottom:14px;">Chemical Treatment Log</div>
     <select class="treat-sel" id="treat-type" style="width:100%;margin-bottom:8px;">
       <option>Chlorine shock</option><option>Liquid chlorine</option>
@@ -1256,6 +1276,7 @@ let heaterOn=false;
 let treatments = JSON.parse(localStorage.getItem('paradise_treats')||'[]');
 let chemLog     = JSON.parse(localStorage.getItem('paradise_chem')||'[]');
 let svcVisits   = JSON.parse(localStorage.getItem('paradise_svc')||'[]');
+let sensorLog   = JSON.parse(localStorage.getItem('paradise_sensor_log')||'[]');
 
 // ── Helpers ───────────────────────────────────────────────────────
 const pad = n => String(n).padStart(2,'0');
@@ -1339,6 +1360,7 @@ function goTo(id) {
   document.getElementById('screen-'+id)?.classList.add('active');
   document.getElementById('tab-'+id)?.classList.add('active');
   if(id==='chem'&&rainData.length) { setTimeout(drawRainChart,50); }
+  if(id==='chem') { setTimeout(renderChemReport,50); }
   if(id==='temp'&&rainData.length) { setTimeout(drawTempChart,50); }
   if(id==='inventory') { setTimeout(renderInv,50); }
   if(id==='analytics'&&!analyticsData) { loadAnalytics(); }
@@ -1524,6 +1546,22 @@ function updateChem() {
   setHTML('mc-chem-pill', pill(ovCls,
     !online?'Sensor offline':bothOk?'Chemistry OK':'Check chemistry'
   ));
+
+  // Auto-log sensor reading to localStorage (≥5 min apart, or immediately on status change)
+  if (online && (c.orp !== null || c.ph !== null)) {
+    const last = sensorLog[0];
+    const now = Date.now();
+    const statusChanged = !last || last.orpStatus !== c.orpStatus || last.phStatus !== c.phStatus;
+    if (!last || statusChanged || now - new Date(last.ts).getTime() >= 300000) {
+      const fcVal = (c.orp !== null && c.ph !== null)
+        ? Math.round(Math.pow(10, (c.orp - 730 + 59.16 * (c.ph - 7.2)) / 59.16) * 10) / 10
+        : null;
+      sensorLog.unshift({ts: new Date().toISOString(), orp: c.orp, ph: c.ph, fc: fcVal, orpStatus: c.orpStatus, phStatus: c.phStatus});
+      if (sensorLog.length > 10000) sensorLog.pop();
+      localStorage.setItem('paradise_sensor_log', JSON.stringify(sensorLog));
+      renderChemReport();
+    }
+  }
 }
 
 // ── Timeline ──────────────────────────────────────────────────────
@@ -1725,6 +1763,7 @@ function logChemReading() {
   document.getElementById('log-ph').value='';
   document.getElementById('log-notes').value='';
   updateService();
+  renderChemReport();
 }
 
 // ── Treatments ────────────────────────────────────────────────────
@@ -1749,6 +1788,161 @@ function renderTreatments() {
     <span class="treat-note">${t.amt?t.amt+' · ':''}${t.note||''}</span>
     <span class="treat-date">${new Date(t.date).toLocaleDateString()}</span>
   </div>`).join('');
+}
+
+// ── Chemistry Season Report ───────────────────────────────────────
+function renderChemReport() {
+  const el = document.getElementById('chem-report-content');
+  if (!el) return;
+  const sensor = sensorLog;
+  const manual = chemLog;
+  if (!sensor.length && !manual.length) {
+    el.innerHTML = '<div class="empty">No readings logged yet. Sensor data is recorded automatically every 5 minutes while this dashboard is open and the Atlas sensor is online.</div>';
+    return;
+  }
+  let html = '';
+  // ── Sensor readings
+  if (sensor.length) {
+    const orpR = sensor.filter(r => r.orp !== null && r.orpStatus);
+    const phR  = sensor.filter(r => r.ph  !== null && r.phStatus);
+    const orpN = orpR.filter(r => r.orpStatus === 'normal').length;
+    const orpL = orpR.filter(r => r.orpStatus === 'low').length;
+    const orpH = orpR.filter(r => r.orpStatus === 'high').length;
+    const phN  = phR.filter(r => r.phStatus  === 'normal').length;
+    const phL  = phR.filter(r => r.phStatus  === 'low').length;
+    const phH  = phR.filter(r => r.phStatus  === 'high').length;
+    const pOrp = n => orpR.length ? Math.round(n / orpR.length * 100) + '%' : '—';
+    const pPh  = n => phR.length  ? Math.round(n / phR.length  * 100) + '%' : '—';
+    const since = sensor.length ? new Date(sensor[sensor.length - 1].ts).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}) : '—';
+    // Detect out-of-range events (leading edge of each bad run)
+    const outEvents = [];
+    let prevBad = false;
+    sensor.slice().reverse().forEach(r => {
+      const bad = r.orpStatus !== 'normal' || r.phStatus !== 'normal';
+      if (bad && !prevBad) outEvents.push(r);
+      prevBad = bad;
+    });
+    outEvents.reverse(); // most recent first
+    html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:10px;">
+      Atlas Sensor · ${sensor.length} readings · Since ${since}
+    </div>
+    <div class="chem-report-grid">
+      <div class="crg-stat">
+        <div class="crg-lbl">ORP</div>
+        <div class="crg-bar"><div class="crg-fill" style="width:${pOrp(orpN)}"></div></div>
+        <div class="crg-nums">
+          <span style="color:var(--green)">${pOrp(orpN)} normal</span>
+          <span style="color:var(--accent)">${pOrp(orpL)} low</span>
+          <span style="color:var(--red)">${pOrp(orpH)} high</span>
+        </div>
+        <div class="crg-sub">${orpR.length} readings · 650–800 mV</div>
+      </div>
+      <div class="crg-stat">
+        <div class="crg-lbl">pH</div>
+        <div class="crg-bar"><div class="crg-fill" style="width:${pPh(phN)}"></div></div>
+        <div class="crg-nums">
+          <span style="color:var(--green)">${pPh(phN)} normal</span>
+          <span style="color:var(--accent)">${pPh(phL)} low</span>
+          <span style="color:var(--red)">${pPh(phH)} high</span>
+        </div>
+        <div class="crg-sub">${phR.length} readings · 7.2–7.8</div>
+      </div>
+    </div>`;
+    if (outEvents.length) {
+      html += `<div style="margin-top:12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:6px;">
+        ${outEvents.length} out-of-range event${outEvents.length !== 1 ? 's' : ''} detected
+      </div>
+      ${outEvents.slice(0, 10).map(r => {
+        const issues = [];
+        if (r.orpStatus === 'low')  issues.push(`ORP low · ${r.orp} mV`);
+        if (r.orpStatus === 'high') issues.push(`ORP high · ${r.orp} mV`);
+        if (r.phStatus  === 'low')  issues.push(`pH low · ${r.ph !== null ? r.ph.toFixed(2) : '—'}`);
+        if (r.phStatus  === 'high') issues.push(`pH high · ${r.ph !== null ? r.ph.toFixed(2) : '—'}`);
+        return `<div class="treat-entry">
+          <span class="treat-badge" style="background:var(--redBg);border-color:var(--redBorder);color:var(--red);">⚠</span>
+          <span class="treat-note">${issues.join(' · ')}</span>
+          <span class="treat-date">${new Date(r.ts).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>
+        </div>`;
+      }).join('')}
+      ${outEvents.length > 10 ? `<div style="font-size:12px;color:var(--muted2);padding:6px 0;">+ ${outEvents.length - 10} more — export CSV for full list</div>` : ''}`;
+    } else {
+      html += '<div style="font-size:13px;color:var(--green);margin-top:10px;">✓ No out-of-range events in logged sensor readings</div>';
+    }
+  }
+  // ── Manual readings
+  if (manual.length) {
+    const withCl = manual.filter(r => r.cl !== null && r.cl !== undefined);
+    const withPh = manual.filter(r => r.ph !== null && r.ph !== undefined);
+    const clOk   = withCl.filter(r => r.cl >= 1 && r.cl <= 8).length;
+    const phOk   = withPh.filter(r => r.ph >= 7.0 && r.ph <= 7.8).length;
+    const pCl = n => withCl.length ? Math.round(n / withCl.length * 100) + '%' : '—';
+    const pPh = n => withPh.length ? Math.round(n / withPh.length * 100) + '%' : '—';
+    const since = manual.length ? new Date(manual[manual.length - 1].date).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}) : '—';
+    const badManual = manual.filter(r =>
+      (r.cl !== null && r.cl !== undefined && !(r.cl >= 1 && r.cl <= 8)) ||
+      (r.ph !== null && r.ph !== undefined && !(r.ph >= 7.0 && r.ph <= 7.8))
+    );
+    html += `<hr style="margin:14px 0;">
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:10px;">
+      Manual Readings · ${manual.length} entries · Since ${since}
+    </div>
+    <div class="chem-report-grid">
+      <div class="crg-stat">
+        <div class="crg-lbl">Free Cl</div>
+        <div class="crg-bar"><div class="crg-fill" style="width:${pCl(clOk)}"></div></div>
+        <div class="crg-nums">
+          <span style="color:var(--green)">${pCl(clOk)} in range</span>
+          <span style="color:var(--red)">${pCl(withCl.length - clOk)} out</span>
+        </div>
+        <div class="crg-sub">${withCl.length} readings · target 1–8 ppm</div>
+      </div>
+      <div class="crg-stat">
+        <div class="crg-lbl">pH</div>
+        <div class="crg-bar"><div class="crg-fill" style="width:${pPh(phOk)}"></div></div>
+        <div class="crg-nums">
+          <span style="color:var(--green)">${pPh(phOk)} in range</span>
+          <span style="color:var(--red)">${pPh(withPh.length - phOk)} out</span>
+        </div>
+        <div class="crg-sub">${withPh.length} readings · target 7.0–7.8</div>
+      </div>
+    </div>
+    ${badManual.length ? `<div style="margin-top:12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:6px;">
+      Out-of-range manual readings (${badManual.length})
+    </div>
+    ${badManual.slice(0, 10).map(r => {
+      const issues = [];
+      if (r.cl !== null && r.cl !== undefined && !(r.cl >= 1 && r.cl <= 8)) issues.push(`Cl ${r.cl} ppm`);
+      if (r.ph !== null && r.ph !== undefined && !(r.ph >= 7.0 && r.ph <= 7.8)) issues.push(`pH ${r.ph}`);
+      return `<div class="treat-entry">
+        <span class="treat-badge" style="background:var(--redBg);border-color:var(--redBorder);color:var(--red);">⚠</span>
+        <span class="treat-note">${issues.join(' · ')}${r.notes ? ' · ' + r.notes : ''}</span>
+        <span class="treat-date">${new Date(r.date).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>
+      </div>`;
+    }).join('')}` : ''}`;
+  }
+  el.innerHTML = html;
+}
+
+function exportChemCSV() {
+  const rows = [['Timestamp','Source','ORP (mV)','pH','ORP Status','pH Status','FC Est (ppm)','Free Cl Manual (ppm)','Notes']];
+  sensorLog.forEach(r => rows.push([
+    r.ts, 'Sensor', r.orp ?? '', r.ph ?? '', r.orpStatus || '', r.phStatus || '', r.fc ?? '', '', ''
+  ]));
+  chemLog.forEach(r => rows.push([
+    r.date, 'Manual', '', r.ph ?? '', '', '', '', r.cl ?? '', r.notes || ''
+  ]));
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = `paradise-chemistry-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+function clearSensorLog() {
+  if (!confirm('Clear all auto-logged sensor history? Manual readings in the Service tab are not affected.')) return;
+  sensorLog = [];
+  localStorage.removeItem('paradise_sensor_log');
+  renderChemReport();
 }
 
 // ── Charts ────────────────────────────────────────────────────────
