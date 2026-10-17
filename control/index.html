@@ -1552,7 +1552,7 @@ function updateChem() {
     const last = sensorLog[0];
     const now = Date.now();
     const statusChanged = !last || last.orpStatus !== c.orpStatus || last.phStatus !== c.phStatus;
-    if (!last || statusChanged || now - new Date(last.ts).getTime() >= 300000) {
+    if (!last || statusChanged || now - new Date(last.ts).getTime() >= 1800000) {
       const fcVal = (c.orp !== null && c.ph !== null)
         ? Math.round(Math.pow(10, (c.orp - 730 + 59.16 * (c.ph - 7.2)) / 59.16) * 10) / 10
         : null;
