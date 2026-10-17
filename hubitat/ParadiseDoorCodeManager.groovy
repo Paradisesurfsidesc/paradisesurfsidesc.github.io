@@ -1,6 +1,19 @@
 /**
  * Paradise Door Code Manager
- * Version: 3.1.0 — 2026-05-11
+ * Version: 3.2.0 — 2026-10-17
+ *
+ * v3.2.0 — 2026-10-17 (security + correctness fixes)
+ *   FIX — Date.parse() now uses hub timezone (SimpleDateFormat+tz) so check-in/out epochs are correct
+ *   FIX — saveEditedBooking always checks slot collision even when slot number is unchanged
+ *   FIX — deleteBooking always removes code from lock regardless of autoDelete flag
+ *   FIX — activateById stores resolveCode() result back to b.activeCode before pushing
+ *   FIX — activateById only marks booking activated when pushCodeToLock succeeds
+ *   FIX — pushCodeToLock now returns boolean so callers can detect failure
+ *   FIX — resolveCode() uses SecureRandom; removed predictable phone-derived PIN path
+ *   FIX — notifyGuest passes body as Map (not pre-serialized String); adds Authorization header
+ *   FIX — Booking IDs now use UUID.randomUUID() (no millisecond collision risk)
+ *   FIX — Bulk-delete failure count interpolates correctly (GString single-quote bug)
+ *   NEW  — workerApiKey setting: Bearer token sent to /api/send-email endpoint
  *
  * CHANGES FROM v2.8.5:
  *   BUG FIX 1 — setCode confirmation via lock event subscription (no more silent fails)
@@ -311,6 +324,7 @@ def settingsPage() {
         section("Notifications") {
             input "notifyOwnerPhone",  "string", title: "Owner SMS number",                required: false
             input "notifyGuestByCode", "bool",   title: "Notify guest when code activates", defaultValue: false
+            input "workerApiKey",      "string", title: "Worker API key (Bearer token for /api/send-email)", required: false
         }
     }
 }
@@ -382,7 +396,7 @@ def appButtonHandler(btn) {
                 catch (e) { logWarn "Bulk delete failed for ${id}: ${e}"; fail++ }
             }
             clearCheckedFlags(ids)
-            uiInfo("Deleted ${ok} booking(s)${fail ? ', ${fail} failed' : ''}")
+            uiInfo("Deleted ${ok} booking(s)" + (fail ? ", ${fail} failed" : ""))
             break
 
         default:
@@ -435,7 +449,7 @@ private void createBookingFromTemps(boolean closeAfter) {
         }
     }
 
-    def id = now().toString()
+    def id = UUID.randomUUID().toString()
     def b = [
         id:          id,
         name:        settings.tmp_bookingName,
@@ -497,8 +511,8 @@ private void saveEditedBooking() {
         return
     }
 
-    // If slot changed, check for collision
-    if (newSlot != b.slot && slotHasActiveBooking(newSlot, startDT.time, endDT.time, id)) {
+    // Always check for collision — dates may have widened even if slot is unchanged
+    if (slotHasActiveBooking(newSlot, startDT.time, endDT.time, id)) {
         uiWarn("Slot ${newSlot} is occupied by another booking in this window.")
         return
     }
@@ -550,7 +564,11 @@ private void activateById(String id, boolean force = false) {
     // Code should already be on lock (pushed at creation). If not, push now.
     if (!b.codeOnLock) {
         logWarn "Code for ${b.name} not confirmed on lock — pushing now"
-        pushCodeToLock(b, b.activeCode ?: resolveCode(b))
+        if (!b.activeCode) b.activeCode = resolveCode(b)
+        if (!pushCodeToLock(b, b.activeCode)) {
+            uiWarn("Failed to push code for ${b.name} — lock may be offline; will retry next tick")
+            return
+        }
     }
 
     b.activated   = true
@@ -595,7 +613,7 @@ private void deleteBooking(String id) {
     // Remove code from lock if it's still there
     try {
         def frontDoor = getFrontDoor()
-        if (frontDoor && b.codeOnLock && b.autoDelete) {
+        if (frontDoor && b.codeOnLock) {
             frontDoor.deleteCode(b.slot as Integer)
             logInfo "Removed code slot ${b.slot} from lock for deleted booking ${b.name}"
         }
@@ -722,17 +740,19 @@ private boolean slotHasActiveBooking(Integer slot, Long startEpoch, Long endEpoc
     }
 }
 
-private void pushCodeToLock(Map b, String code) {
+private boolean pushCodeToLock(Map b, String code) {
     def frontDoor = getFrontDoor()
-    if (!frontDoor) { logWarn "pushCodeToLock: Front Door (device 1) not found"; return }
+    if (!frontDoor) { logWarn "pushCodeToLock: Front Door (device 1) not found"; return false }
     String label = "${b.name} ${new Date(b.startEpoch as Long).format('MM/dd')}-${new Date(b.endEpoch as Long).format('MM/dd')}"
     if (label.length() > 20) label = label.substring(0, 20)
     try {
         frontDoor.setCode(b.slot as Integer, code, label)
         logInfo "setCode sent: slot=${b.slot} label='${label}' (awaiting lock confirmation)"
+        return true
     } catch (e) {
         logWarn "setCode failed for slot ${b.slot}: ${e}"
         uiWarn("Code push failed for slot ${b.slot} — check lock connection")
+        return false
     }
 }
 
@@ -765,7 +785,9 @@ private TimeZone hubTimezone() {
 private Date combineDateAndTime(String datePart, String timePart, TimeZone tz) {
     if (!datePart || !timePart) return null
     try {
-        Date d = Date.parse("yyyy-MM-dd", datePart)
+        def sdf = new java.text.SimpleDateFormat("yyyy-MM-dd")
+        sdf.timeZone = tz
+        Date d = sdf.parse(datePart)
         String hhmm = extractHHMM(timePart, tz)
         def parts = hhmm.split(":")
         Calendar c = Calendar.getInstance(tz)
@@ -807,12 +829,7 @@ private boolean windowsOverlap(Long aStart, Long aEnd, Long bStart, Long bEnd) {
 private String resolveCode(Map b) {
     if (b.autoGen) {
         Integer len = Math.max(4, Math.min(8, (b.len as Integer) ?: 4))
-        // Prefer last N digits of guest phone number
-        if (b.guestPhone) {
-            String digits = (b.guestPhone as String).replaceAll("\\D", "")
-            if (digits.length() >= len) return digits.substring(digits.length() - len)
-        }
-        Random rng = new Random()
+        java.security.SecureRandom rng = new java.security.SecureRandom()
         return (1..len).collect { rng.nextInt(10).toString() }.join()
     } else {
         if (!b.manualCode) throw new IllegalArgumentException("Manual code not provided for booking ${b.name}")
@@ -828,20 +845,22 @@ private void notifyGuest(Map b) {
     if (!b.guestEmail) return
     try {
         def tz = hubTimezone()
-        def payload = groovy.json.JsonOutput.toJson([
-            to:      b.guestEmail,
-            guest:   b.name,
-            pin:     b.activeCode,
-            ci:      new Date(b.startEpoch as Long).format("yyyy-MM-dd", tz),
-            co:      new Date(b.endEpoch   as Long).format("yyyy-MM-dd", tz),
-            ci_time: new Date(b.startEpoch as Long).format("HH:mm", tz),
-            co_time: new Date(b.endEpoch   as Long).format("HH:mm", tz),
-        ])
+        def headers = [:]
+        if (settings.workerApiKey) headers["Authorization"] = "Bearer ${settings.workerApiKey}"
         def params = [
             uri:         "https://paradise-weather.paradise-surfsidesc.workers.dev",
             path:        "/api/send-email",
             contentType: "application/json",
-            body:        payload,
+            headers:     headers,
+            body:        [
+                to:      b.guestEmail,
+                guest:   b.name,
+                pin:     b.activeCode,
+                ci:      new Date(b.startEpoch as Long).format("yyyy-MM-dd", tz),
+                co:      new Date(b.endEpoch   as Long).format("yyyy-MM-dd", tz),
+                ci_time: new Date(b.startEpoch as Long).format("HH:mm", tz),
+                co_time: new Date(b.endEpoch   as Long).format("HH:mm", tz),
+            ],
         ]
         asynchttpPost("notifyGuestCallback", params)
         logInfo "Check-in email queued for ${b.name} → ${b.guestEmail}"
