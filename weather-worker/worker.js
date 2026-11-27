@@ -581,6 +581,25 @@ async function handleWeather(env) {
 }
 
 // ── /api/feedback ─────────────────────────────────────────────────────────────
+async function handleFeedbackGet(env) {
+  if (!env.PM_BOOKINGS) return { ok: true, feedback: [] };
+  const raw = await env.PM_BOOKINGS.get('feedback').catch(() => null);
+  const list = raw ? JSON.parse(raw) : [];
+  list.sort((a, b) => new Date(b.submitted || 0) - new Date(a.submitted || 0));
+  return { ok: true, feedback: list };
+}
+
+async function handleFeedbackDelete(id, env) {
+  if (!id) return { ok: false, error: 'Missing id' };
+  if (!env.PM_BOOKINGS) return { ok: false, error: 'KV not configured' };
+  const raw = await env.PM_BOOKINGS.get('feedback').catch(() => null);
+  const list = raw ? JSON.parse(raw) : [];
+  const filtered = list.filter(f => f.id !== id);
+  if (filtered.length === list.length) return { ok: false, error: 'Not found' };
+  await env.PM_BOOKINGS.put('feedback', JSON.stringify(filtered));
+  return { ok: true };
+}
+
 async function handleFeedback(body, env) {
   let data;
   try { data = JSON.parse(body); } catch { return { ok: false, error: 'Invalid JSON' }; }
@@ -939,7 +958,9 @@ export default {
       }
 
       if (pathname === '/api/feedback') {
-        if (request.method !== 'POST') return json({ ok: false, error: 'POST required' }, 405);
+        if (request.method === 'GET')    return json(await handleFeedbackGet(env));
+        if (request.method === 'DELETE') return json(await handleFeedbackDelete(url.searchParams.get('id') || '', env));
+        if (request.method !== 'POST')   return json({ ok: false, error: 'Method not allowed' }, 405);
         return json(await handleFeedback(await request.text(), env));
       }
 

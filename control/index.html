@@ -1,7 +1,7 @@
 <!-- paradise-dashboard.html -->
-<!-- Date - 2026-11-27 -->
-<!-- Version - 2.0.1 -->
-<!-- Notes - Fix chem log: tag manual readings source:'manual' to exclude from PM accountability; fix 5→30 min placeholder text -->
+<!-- Date - 2026-11-27 (updated) -->
+<!-- Version - 2.1.0 -->
+<!-- Notes - Add Feedback tab: GET/DELETE /api/feedback, star breakdown, filter by rating, delete entries -->
 <!-- Author - David Taylor -->
 <!DOCTYPE html>
 <html lang="en">
@@ -591,6 +591,31 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 .ga-bar-wrap { height:4px; background:rgba(255,255,255,0.08); border-radius:2px; flex:1; min-width:40px; }
 .ga-bar { height:100%; border-radius:2px; background:var(--accent); transition:width 0.4s; }
 .ga-rt-card { display:flex; align-items:center; gap:14px; padding:16px 18px; background:var(--card); border:1px solid var(--cardBorder); border-radius:var(--r); margin-bottom:12px; }
+
+/* ── Feedback screen ── */
+.fb-summary { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+.fb-metric { background:var(--card); border:1px solid var(--cardBorder); border-radius:var(--rSm); padding:14px; }
+.fb-metric-lbl { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted2); margin-bottom:6px; }
+.fb-metric-val { font-family:var(--fSerif); font-size:28px; font-weight:700; color:var(--text); line-height:1.1; }
+.fb-filter-row { display:flex; gap:8px; margin-bottom:12px; overflow-x:auto; }
+.fb-filter { padding:8px 14px; border-radius:10px; border:1px solid var(--cardBorder); background:var(--card); color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; transition:all 0.15s; flex-shrink:0; }
+.fb-filter.active { background:var(--accentBg); border-color:rgba(242,193,75,0.5); color:var(--accent); }
+.fb-card { background:var(--card); border:1px solid var(--cardBorder); border-radius:var(--r); padding:16px; margin-bottom:10px; }
+.fb-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px; }
+.fb-name { font-size:14px; font-weight:700; color:var(--text); }
+.fb-date { font-size:11px; color:var(--muted2); margin-top:2px; }
+.fb-stars { font-size:16px; letter-spacing:1px; flex-shrink:0; color:var(--accent); }
+.fb-field { margin-top:8px; }
+.fb-field-lbl { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:var(--muted2); margin-bottom:3px; }
+.fb-field-val { font-size:13px; color:var(--muted); line-height:1.5; }
+.fb-del { margin-top:12px; padding:7px 14px; border-radius:8px; border:1px solid var(--redBorder); background:var(--redBg); color:var(--red); font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; }
+.fb-del:hover { background:rgba(255,77,90,0.2); }
+.fb-breakdown { display:flex; flex-direction:column; gap:5px; }
+.fb-br-row { display:flex; align-items:center; gap:8px; }
+.fb-br-lbl { font-size:12px; color:var(--muted); width:28px; flex-shrink:0; }
+.fb-br-bar-wrap { flex:1; height:6px; background:rgba(255,255,255,0.08); border-radius:3px; }
+.fb-br-bar { height:100%; border-radius:3px; background:var(--accent); transition:width 0.4s; }
+.fb-br-cnt { font-size:12px; color:var(--muted2); width:20px; text-align:right; flex-shrink:0; }
 
 /* ── Responsive ── */
 @media(min-width:600px){
@@ -1192,6 +1217,37 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 
 </div><!-- /analytics -->
 
+<div class="screen" id="screen-feedback">
+
+  <div class="sec-head">Guest Feedback</div>
+
+  <div class="fb-summary">
+    <div class="fb-metric">
+      <div class="fb-metric-lbl">Total Responses</div>
+      <div class="fb-metric-val" id="fb-total">—</div>
+    </div>
+    <div class="fb-metric">
+      <div class="fb-metric-lbl">Avg Rating</div>
+      <div class="fb-metric-val" id="fb-avg">—</div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:14px 18px;margin-bottom:12px;">
+    <div class="card-label">Rating Breakdown</div>
+    <div class="fb-breakdown" id="fb-breakdown"></div>
+  </div>
+
+  <div class="fb-filter-row">
+    <button class="fb-filter active" id="fb-f-all" onclick="fbSetFilter('all')">All</button>
+    <button class="fb-filter"        id="fb-f-5"   onclick="fbSetFilter(5)">★★★★★</button>
+    <button class="fb-filter"        id="fb-f-4"   onclick="fbSetFilter(4)">★★★★</button>
+    <button class="fb-filter"        id="fb-f-3"   onclick="fbSetFilter(3)">★★★ &amp; below</button>
+  </div>
+
+  <div id="fb-list"><div class="empty">Loading…</div></div>
+
+</div><!-- /feedback -->
+
 </div><!-- /screens -->
 
 <!-- Bottom tab bar -->
@@ -1205,6 +1261,7 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
   <button class="tab" id="tab-service"           onclick="goTo('service')"  ><span class="tab-icon">🔧</span><span>Service</span></button>
   <button class="tab" id="tab-inventory"         onclick="goTo('inventory')"><span class="tab-icon">📦</span><span>Inventory</span></button>
   <button class="tab" id="tab-analytics"         onclick="goTo('analytics')"><span class="tab-icon">📊</span><span>Analytics</span></button>
+  <button class="tab" id="tab-feedback"          onclick="goTo('feedback')" ><span class="tab-icon">💬</span><span>Feedback</span></button>
 </div>
 
 <!-- ══════════════════════════════════════════
@@ -1411,6 +1468,7 @@ function goTo(id) {
   if(id==='temp'&&rainData.length) { setTimeout(drawTempChart,50); }
   if(id==='inventory') { setTimeout(renderInv,50); }
   if(id==='analytics'&&!analyticsData) { loadAnalytics(); }
+  if(id==='feedback') { loadFeedback(); }
 }
 
 // ── Fetch + update ────────────────────────────────────────────────
@@ -2456,6 +2514,87 @@ function updateAnalytics() {
         </div>`;
       }).join('')
     : '<div class="empty">No data</div>');
+}
+
+// ── Feedback ──────────────────────────────────────────────────────
+let feedbackData = null;
+let fbFilter = 'all';
+
+async function loadFeedback() {
+  document.getElementById('fb-list').innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const r = await w('/api/feedback');
+    if (r?.ok) { feedbackData = r.feedback || []; renderFeedback(); }
+    else document.getElementById('fb-list').innerHTML = '<div class="empty">Failed to load</div>';
+  } catch { document.getElementById('fb-list').innerHTML = '<div class="empty">Network error</div>'; }
+}
+
+function fbSetFilter(v) {
+  fbFilter = v;
+  document.querySelectorAll('.fb-filter').forEach(b => b.classList.remove('active'));
+  const id = v==='all' ? 'fb-f-all' : v===5 ? 'fb-f-5' : v===4 ? 'fb-f-4' : 'fb-f-3';
+  document.getElementById(id)?.classList.add('active');
+  renderFeedback();
+}
+
+function renderFeedback() {
+  if (!feedbackData) return;
+  const list = feedbackData;
+  const total = list.length;
+  const avg = total ? (list.reduce((s,f) => s+(f.rating||0), 0) / total).toFixed(1) : null;
+  setText('fb-total', String(total));
+  setText('fb-avg', avg ? avg + ' ★' : '—');
+
+  const counts = [5,4,3,2,1].map(n => ({ n, c: list.filter(f=>f.rating===n).length }));
+  setHTML('fb-breakdown', counts.map(({n,c}) => {
+    const pct = total ? Math.round((c/total)*100) : 0;
+    return `<div class="fb-br-row">
+      <span class="fb-br-lbl">${n}★</span>
+      <div class="fb-br-bar-wrap"><div class="fb-br-bar" style="width:${pct}%"></div></div>
+      <span class="fb-br-cnt">${c}</span>
+    </div>`;
+  }).join(''));
+
+  const filtered = fbFilter==='all' ? list
+    : fbFilter===3 ? list.filter(f=>f.rating<=3)
+    : list.filter(f=>f.rating===fbFilter);
+
+  if (!filtered.length) {
+    document.getElementById('fb-list').innerHTML = '<div class="empty">No feedback yet</div>';
+    return;
+  }
+
+  const stars = n => '★'.repeat(n||0)+'☆'.repeat(5-(n||0));
+  const fmtDate = iso => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  };
+
+  setHTML('fb-list', filtered.map(f => `
+    <div class="fb-card" id="fbcard-${f.id}">
+      <div class="fb-card-head">
+        <div>
+          <div class="fb-name">${f.name||'Anonymous'}</div>
+          <div class="fb-date">${fmtDate(f.submitted)}${f.checkout?' · Checkout: '+f.checkout:''}</div>
+        </div>
+        <div class="fb-stars">${stars(f.rating)}</div>
+      </div>
+      ${f.loved   ? `<div class="fb-field"><div class="fb-field-lbl">Loved</div><div class="fb-field-val">"${f.loved}"</div></div>` : ''}
+      ${f.improve ? `<div class="fb-field"><div class="fb-field-lbl">Improve</div><div class="fb-field-val">"${f.improve}"</div></div>` : ''}
+      ${f.email   ? `<div class="fb-field"><div class="fb-field-lbl">Email</div><div class="fb-field-val">${f.email}</div></div>` : ''}
+      <button class="fb-del" onclick="fbDelete('${f.id}')">Delete</button>
+    </div>`).join(''));
+}
+
+async function fbDelete(id) {
+  if (!confirm('Delete this feedback entry?')) return;
+  try {
+    const r = await fetch(`${WORKER}/api/feedback?id=${encodeURIComponent(id)}`, {method:'DELETE'});
+    const d = await r.json();
+    if (d.ok) { feedbackData = feedbackData.filter(f=>f.id!==id); renderFeedback(); }
+    else alert('Delete failed: ' + d.error);
+  } catch { alert('Network error'); }
 }
 
 // ── Boot ──────────────────────────────────────────────────────────
