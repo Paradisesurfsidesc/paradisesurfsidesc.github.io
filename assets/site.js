@@ -46,7 +46,7 @@ function injectHeader() {
     <a href="/local-cams.html">📷 Live Cams <span>›</span></a>
     <a href="/signup.html">📧 Sign Up — Stay in the Loop <span>›</span></a>
     <a
-      href="https://southerncoastvacations.guestybookings.com/en/properties/6a9c4a8f5b31ef00127c4602"
+      href="https://paradisesurfsidesc.com/go/book"
       target="_blank"
       rel="noopener noreferrer"
     >Book Now <span>↗</span></a>
