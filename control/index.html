@@ -1,7 +1,7 @@
 <!-- paradise-dashboard.html -->
 <!-- Date - 2026-11-27 -->
-<!-- Version - 3.0.1 -->
-<!-- Notes - Fix blank screen bug: explicit style.display toggle in goTo() -->
+<!-- Version - 3.0.2 -->
+<!-- Notes - Fix pool-sub-svc placed after Leak screen causing HVAC/Water/Lighting/Energy/Leak to be nested inside screen-pool -->
 <!-- Author - David Taylor -->
 <!DOCTYPE html>
 <html lang="en">
@@ -1015,6 +1015,68 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 
   </div><!-- /pool-sub-chem -->
 
+  <!-- ─── Service sub-screen ─── -->
+  <div id="pool-sub-svc" class="pool-sub-content">
+
+    <div class="card">
+      <div class="card-label">Pump Room · Southstrand PM</div>
+      <div style="display:flex;align-items:center;gap:14px;margin:8px 0 14px;">
+        <div style="font-size:40px;" id="svc-door-icon">🚪</div>
+        <div>
+          <div style="font-family:var(--fSerif);font-size:28px;font-weight:700;" id="svc-door-state">—</div>
+          <div style="font-size:14px;color:var(--muted);margin-top:3px;">Pump room door contact sensor</div>
+        </div>
+        <div style="margin-left:auto;" id="svc-door-pill"></div>
+      </div>
+      <div class="stat-row"><span class="stat-key">Door battery</span><span class="stat-val" id="svc-door-bat">—</span></div>
+      <div class="stat-row"><span class="stat-key">Motion sensor</span><span class="stat-val" id="svc-motion">—</span></div>
+      <div class="stat-row"><span class="stat-key">Today is service day</span><span class="stat-val" id="svc-today">—</span></div>
+      <div class="stat-row"><span class="stat-key">Service days</span><span class="stat-val" id="svc-days">—</span></div>
+    </div>
+
+    <div class="sec-head">Chemistry · SC DHEC Targets</div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="chem-box">
+          <div class="chem-box-lbl">Free Chlorine</div>
+          <div class="chem-box-val" id="svc-cl">—</div>
+          <div class="chem-box-range">Target: 1–8 ppm</div>
+        </div>
+        <div class="chem-box">
+          <div class="chem-box-lbl">pH</div>
+          <div class="chem-box-val" id="svc-ph">—</div>
+          <div class="chem-box-range">Target: 7.0–7.8</div>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--muted);margin-top:12px;" id="svc-chem-note">ORP and pH sensors pending</div>
+    </div>
+
+    <div class="sec-head">Log Chemistry Reading</div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+        <div>
+          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Free Cl (ppm)</div>
+          <input type="number" class="num-inp" id="log-cl" placeholder="1–8" min="0" max="20" step="0.1">
+        </div>
+        <div>
+          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">pH</div>
+          <input type="number" class="num-inp" id="log-ph" placeholder="7.0–7.8" min="6" max="9" step="0.1">
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Notes</div>
+        <input type="text" class="num-inp" id="log-notes" placeholder="Treatments added, observations…">
+      </div>
+      <button class="btn btn-gold" onclick="logChemReading()">📋 Save Reading</button>
+    </div>
+
+    <div class="sec-head">Visit History</div>
+    <div id="svc-visits"><div class="empty">No visits recorded yet.</div></div>
+
+  </div><!-- /pool-sub-svc -->
+
+</div><!-- /pool -->
+
 <!-- ════════════════════════════════════════
      SCREEN 5 · HVAC & ENERGY
 ════════════════════════════════════════ -->
@@ -1335,68 +1397,6 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
   </div>
   <div class="leak-grid" id="leak-grid"><div class="empty">Loading…</div></div>
 </div>
-
-  <!-- ─── Service sub-screen ─── -->
-  <div id="pool-sub-svc" class="pool-sub-content">
-
-    <div class="card">
-      <div class="card-label">Pump Room · Southstrand PM</div>
-      <div style="display:flex;align-items:center;gap:14px;margin:8px 0 14px;">
-        <div style="font-size:40px;" id="svc-door-icon">🚪</div>
-        <div>
-          <div style="font-family:var(--fSerif);font-size:28px;font-weight:700;" id="svc-door-state">—</div>
-          <div style="font-size:14px;color:var(--muted);margin-top:3px;">Pump room door contact sensor</div>
-        </div>
-        <div style="margin-left:auto;" id="svc-door-pill"></div>
-      </div>
-      <div class="stat-row"><span class="stat-key">Door battery</span><span class="stat-val" id="svc-door-bat">—</span></div>
-      <div class="stat-row"><span class="stat-key">Motion sensor</span><span class="stat-val" id="svc-motion">—</span></div>
-      <div class="stat-row"><span class="stat-key">Today is service day</span><span class="stat-val" id="svc-today">—</span></div>
-      <div class="stat-row"><span class="stat-key">Service days</span><span class="stat-val" id="svc-days">—</span></div>
-    </div>
-
-    <div class="sec-head">Chemistry · SC DHEC Targets</div>
-    <div class="card">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div class="chem-box">
-          <div class="chem-box-lbl">Free Chlorine</div>
-          <div class="chem-box-val" id="svc-cl">—</div>
-          <div class="chem-box-range">Target: 1–8 ppm</div>
-        </div>
-        <div class="chem-box">
-          <div class="chem-box-lbl">pH</div>
-          <div class="chem-box-val" id="svc-ph">—</div>
-          <div class="chem-box-range">Target: 7.0–7.8</div>
-        </div>
-      </div>
-      <div style="font-size:13px;color:var(--muted);margin-top:12px;" id="svc-chem-note">ORP and pH sensors pending</div>
-    </div>
-
-    <div class="sec-head">Log Chemistry Reading</div>
-    <div class="card">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-        <div>
-          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Free Cl (ppm)</div>
-          <input type="number" class="num-inp" id="log-cl" placeholder="1–8" min="0" max="20" step="0.1">
-        </div>
-        <div>
-          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">pH</div>
-          <input type="number" class="num-inp" id="log-ph" placeholder="7.0–7.8" min="6" max="9" step="0.1">
-        </div>
-      </div>
-      <div style="margin-bottom:12px;">
-        <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Notes</div>
-        <input type="text" class="num-inp" id="log-notes" placeholder="Treatments added, observations…">
-      </div>
-      <button class="btn btn-gold" onclick="logChemReading()">📋 Save Reading</button>
-    </div>
-
-    <div class="sec-head">Visit History</div>
-    <div id="svc-visits"><div class="empty">No visits recorded yet.</div></div>
-
-  </div><!-- /pool-sub-svc -->
-
-</div><!-- /pool -->
 
 <!-- ════════════════════════════════════════
      SCREEN 8 · INVENTORY
