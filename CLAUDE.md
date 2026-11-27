@@ -96,11 +96,11 @@ All `.html` files in repo root served directly. No build step.
 
 ## Hubitat Hub
 
-- Hub IP (local): 192.168.1.249
-- Cloud ID: `788ef13a-15cc-41ae-808a-2826dbabe598`
+- Hub IP (local): stored in ParadiseAdmin private repo
+- Cloud ID: stored in ParadiseAdmin private repo
 - Maker API app ID: `93`
-- Maker API token: `c6a25a8e-2590-4a49-b5be-7376b3a6d0c5`
-- Cloud base: `https://cloud.hubitat.com/api/788ef13a-15cc-41ae-808a-2826dbabe598/apps/93`
+- Maker API token: stored in Cloudflare Worker secret `HUBITAT_TOKEN`
+- Cloud base: `https://cloud.hubitat.com/api/<cloud-id>/apps/93`
 
 ### Key Devices
 ```
@@ -184,7 +184,7 @@ localStorage: `pm_bookings`
 
 Password-protected (sessionStorage auth). Not indexed (`robots.txt` disallows `/admin/`).
 
-**Login:** username `admin` / password `paradise2025`  
+**Login:** Cloudflare Access (owner email only) — no hardcoded password  
 **Data storage:** `localStorage` key `paradise_bookings_v1` — per-browser, not synced
 
 **Tabs:**

@@ -389,29 +389,8 @@
 </head>
 <body>
 
-  <!-- LOGIN -->
-  <div class="login-screen" id="loginScreen">
-    <div class="login-card">
-      <div style="text-align:center;margin-bottom:1.5rem">
-        <img src="/images/Paradise-white.png" alt="Paradise" style="height:44px;width:auto;margin-bottom:.75rem;display:block;margin-left:auto;margin-right:auto">
-        <h1 style="font-size:1.4rem;margin:0;color:var(--accent)">Admin</h1>
-      </div>
-      <p>Sign in to manage bookings and market data.</p>
-      <div class="login-field">
-        <label for="lUser">Username</label>
-        <input type="text" id="lUser" value="admin" autocomplete="username">
-      </div>
-      <div class="login-field">
-        <label for="lPass">Password</label>
-        <input type="password" id="lPass" autocomplete="current-password">
-      </div>
-      <div class="login-error" id="lError">Incorrect username or password.</div>
-      <button class="login-btn" onclick="doLogin()">Sign In</button>
-    </div>
-  </div>
-
-  <!-- ADMIN -->
-  <div class="admin-screen" id="adminScreen">
+  <!-- ADMIN — gated by Cloudflare Access -->
+  <div class="admin-screen visible" id="adminScreen">
     <div class="admin-topbar">
       <div class="admin-brand"><img src="/images/Paradise-white.png" alt="Paradise"><span>Admin</span></div>
       <div class="admin-tabs">
@@ -420,7 +399,7 @@
         <button class="admin-tab" id="tabBtnEvents"   onclick="showTab('events')">📅 Events</button>
         <button class="admin-tab" id="tabBtnScv"      onclick="showTab('scv')">🏢 SCV Portfolio</button>
       </div>
-      <button class="signout-btn" onclick="signOut()">Sign Out</button>
+      <a class="signout-btn" href="https://paradisesurfsidesc.cloudflareaccess.com/cdn-cgi/access/logout">Sign Out</a>
     </div>
 
     <div class="admin-content">
@@ -571,33 +550,7 @@
 
   <script>
     // ── Config ──────────────────────────────────────────────
-    const ADMIN_USER = 'admin';
-    const ADMIN_PASS = 'paradise2025';
-    const STORE_KEY  = 'paradise_bookings_v1';
-
-    // ── Auth ────────────────────────────────────────────────
-    function doLogin() {
-      const u = document.getElementById('lUser').value.trim();
-      const p = document.getElementById('lPass').value;
-      if (u === ADMIN_USER && p === ADMIN_PASS) {
-        sessionStorage.setItem('pa_auth', '1');
-        document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('adminScreen').classList.add('visible');
-        loadSeedIfEmpty();
-        renderBookings();
-        renderMarket('summer');
-        renderEvents(2026);
-      } else {
-        document.getElementById('lError').style.display = 'block';
-      }
-    }
-
-    document.getElementById('lPass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-
-    function signOut() {
-      sessionStorage.removeItem('pa_auth');
-      location.reload();
-    }
+    const STORE_KEY = 'paradise_bookings_v1';
 
     // ── Tab navigation ──────────────────────────────────────
     let activeTab = 'bookings';
@@ -1536,15 +1489,11 @@
       `;
     }
 
-    // ── Init if already logged in ───────────────────────────
-    if (sessionStorage.getItem('pa_auth') === '1') {
-      document.getElementById('loginScreen').style.display = 'none';
-      document.getElementById('adminScreen').classList.add('visible');
-      loadSeedIfEmpty();
-      renderBookings();
-      renderMarket('summer');
-      renderEvents(2026);
-    }
+    // ── Init ────────────────────────────────────────────────
+    loadSeedIfEmpty();
+    renderBookings();
+    renderMarket('summer');
+    renderEvents(2026);
   </script>
 </body>
 </html>
