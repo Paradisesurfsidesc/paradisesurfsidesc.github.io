@@ -324,3 +324,14 @@ wrangler secret put ICS_URL
 - Ecobee API → suspended by Ecobee, monitor for re-opening
 - SCV booking feed → auto-create door codes from reservations
 - Pump Room Multi Sensor (device 43) → batteries dead, replace
+- SCV moved to Guesty platform — reviews not yet showing on new site; Southern Coast review links suppressed in reviews.html until fixed
+- Rotate Hubitat Maker API token when convenient and update HUBITAT_TOKEN Worker secret + ParadiseAdmin/credentials.md
+
+---
+
+## Session Log
+
+### 2026-11-27 — Security audit, Feedback tab, booking URL update, Cloudflare setup
+- What changed: control/index.html (Feedback tab v2.1.0), weather-worker (GET/DELETE /api/feedback, dead HTML template removed), signup.html (SMS consent gate fix), manage/index.html (crypto.getRandomValues PIN), admin/index.html (removed hardcoded password, CF Access gate), CLAUDE.md (scrubbed credentials), assets/site.js + index.html (Book Now → /go/book redirect), reviews.html (SCV review links suppressed), worker/index.js (Guesty booking URL), hubitat/ParadiseDoorCodeManager.groovy (v3.3.0 — notification timing fix), ParadiseAdmin private repo created
+- Status: Complete. CF Access covers /control/, /manage/, /admin/. All secrets removed from public repo.
+- Next steps: Rotate Hubitat token when convenient; restore SCV review links once Guesty platform shows reviews; verify Klaviyo Flows exist for Checkin Code Ready / Stay Completed / Stay Feedback Submitted events
