@@ -2,7 +2,7 @@
 
 **Owner:** David Taylor  
 **Live site:** https://paradisesurfsidesc.com  
-**Booking:** https://www.southerncoastvacations.com/myrtle-beach-vacation-rentals/paradise
+**Booking:** https://southerncoastvacations.guestybookings.com/en/properties/6a9c4a8f5b31ef00127c4602
 
 Paradise is a 5-bedroom vacation rental at 714B S Ocean Blvd, Surfside Beach, SC 29575. Managed by Southern Coast Vacations (SCV). Sleeps 16 guests, 5 bed / 3 bath, private saltwater heated pool.
 

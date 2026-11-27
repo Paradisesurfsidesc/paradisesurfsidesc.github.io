@@ -4,7 +4,7 @@
 // Notes - Added facebook-june UTM redirect
 
 const BASE = 'https://paradisesurfsidesc.com';
-const BOOK = 'https://www.southerncoastvacations.com/myrtle-beach-vacation-rentals/paradise';
+const BOOK = 'https://southerncoastvacations.guestybookings.com/en/properties/6a9c4a8f5b31ef00127c4602';
 
 const REDIRECTS = {
   'facebook-summer': `${BASE}/?utm_source=facebook&utm_medium=paid&utm_campaign=summer2026`,
