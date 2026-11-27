@@ -1,7 +1,7 @@
 <!-- paradise-dashboard.html -->
 <!-- Date - 2026-11-27 -->
-<!-- Version - 3.0.0 -->
-<!-- Notes - Restructure tabs: Pool sub-tabs (Pump/Temp/Chem/Service), add Water Heater, Lighting, Energy screens -->
+<!-- Version - 3.0.1 -->
+<!-- Notes - Fix blank screen bug: explicit style.display toggle in goTo() -->
 <!-- Author - David Taylor -->
 <!DOCTYPE html>
 <html lang="en">
@@ -1733,10 +1733,12 @@ function updatePeakBanners() {
 
 // ── Navigation ────────────────────────────────────────────────────
 function goTo(id) {
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.screen').forEach(s=>{ s.classList.remove('active'); s.style.display=''; });
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-  document.getElementById('screen-'+id)?.classList.add('active');
-  document.getElementById('tab-'+id)?.classList.add('active');
+  const scr=document.getElementById('screen-'+id);
+  const tab=document.getElementById('tab-'+id);
+  if(scr){ scr.classList.add('active'); scr.style.display='block'; }
+  if(tab) tab.classList.add('active');
   if(id==='pool') { switchPoolSub(currentPoolSub||'pump'); }
   if(id==='inventory') { setTimeout(renderInv,50); }
   if(id==='analytics'&&!analyticsData) { loadAnalytics(); }
