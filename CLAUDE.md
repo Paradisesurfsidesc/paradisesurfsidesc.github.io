@@ -331,6 +331,11 @@ wrangler secret put ICS_URL
 
 ## Session Log
 
+### 2026-11-27 — Control dashboard v3.0.2: 10-tab restructure + blank-tab fix
+- What changed: control/index.html restructured to 10 tabs (Pool w/ 4 sub-tabs, HVAC, Water Heater, Lighting, Energy, Leak, Inventory, Analytics, Feedback); pool-sub-svc div was placed after Leak screen causing HVAC/Water/Lighting/Energy/Leak to nest inside screen-pool and go blank — fixed by moving pool-sub-svc to its correct position before HVAC screen; goTo() also updated to set explicit style.display (belt-and-suspenders)
+- Status: All 10 tabs now functional. Water Heater, Lighting controls are placeholder (Setup Required banners — awaiting Hubitat device IDs). UV bulb failure detection awaiting power monitoring device.
+- Next steps: Install Zooz ZEN15 for water heater control; add Hubitat smart switches for lighting zones; add power monitoring smart plug for UV system; wire up device IDs in weather worker; test Pool → Service sub-tab
+
 ### 2026-11-27 — Security audit, Feedback tab, booking URL update, Cloudflare setup
 - What changed: control/index.html (Feedback tab v2.1.0), weather-worker (GET/DELETE /api/feedback, dead HTML template removed), signup.html (SMS consent gate fix), manage/index.html (crypto.getRandomValues PIN), admin/index.html (removed hardcoded password, CF Access gate), CLAUDE.md (scrubbed credentials), assets/site.js + index.html (Book Now → /go/book redirect), reviews.html (SCV review links suppressed), worker/index.js (Guesty booking URL), hubitat/ParadiseDoorCodeManager.groovy (v3.3.0 — notification timing fix), ParadiseAdmin private repo created
 - Status: Complete. CF Access covers /control/, /manage/, /admin/. All secrets removed from public repo.
