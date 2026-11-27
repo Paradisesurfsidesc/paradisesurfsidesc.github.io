@@ -1,6 +1,11 @@
 /**
  * Paradise Door Code Manager
- * Version: 3.2.0 — 2026-10-17
+ * Version: 3.3.0 — 2026-11-27
+ *
+ * v3.3.0 — 2026-11-27
+ *   FIX — Guest check-in email now fires when lock confirms code (at booking creation),
+ *          not at 4 PM activation — guests receive their PIN days before check-in
+ *   NEW — emailSent flag prevents duplicate notifications on code re-pushes or edits
  *
  * v3.2.0 — 2026-10-17 (security + correctness fixes)
  *   FIX — Date.parse() now uses hub timezone (SimpleDateFormat+tz) so check-in/out epochs are correct
@@ -466,6 +471,7 @@ private void createBookingFromTemps(boolean closeAfter) {
         activated:   false,
         deactivated: false,
         codeOnLock:  false,   // true once lock confirms code was written
+        emailSent:   false,   // true once check-in notification has been sent to guest
         createdAt:   now(),
     ]
 
@@ -575,8 +581,7 @@ private void activateById(String id, boolean force = false) {
     b.deactivated = false
     logInfo "Activated: ${b.name} · Slot ${b.slot} · Code ${b.activeCode}"
     uiInfo("✅ Activated: ${b.name} (Slot ${b.slot})")
-
-    notifyGuest(b)
+    // Guest notification sent at code confirmation (codeChangedHandler), not here
 }
 
 private void deactivateById(String id) {
@@ -692,6 +697,11 @@ def codeChangedHandler(evt) {
         if (match) {
             match.codeOnLock = true
             logInfo "Code confirmed on lock for ${match.name} · Slot ${slot}"
+            // Send guest check-in email now that the code is confirmed — before check-in day
+            if (!match.emailSent) {
+                notifyGuest(match)
+                match.emailSent = true
+            }
         }
     } else if (change == "deleted") {
         def match = state.bookings.values().find { (it.slot as Integer) == slot }

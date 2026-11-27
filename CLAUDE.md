@@ -319,7 +319,7 @@ wrangler secret put ICS_URL
 - ORP sensor → add device ID to Worker + control dashboard when installed
 - pH sensor → same
 - Flow meter → same
-- PM email → add to Cloudflare Access policy when confirmed
+- PM email confirmed: Angel@Southerncoastvacations.com — add to Cloudflare Access policy for `paradisesurfsidesc.com/manage/*`
 - PM bookings → sync via Worker (currently localStorage only)
 - Ecobee API → suspended by Ecobee, monitor for re-opening
 - SCV booking feed → auto-create door codes from reservations
