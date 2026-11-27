@@ -18,7 +18,7 @@
  *
  *  Winter Schedule (November 1 – March 31):
  *    00:00 – 06:00  → Speed 3
- *    06:00 – 09:15  → Pump OFF      (Santee Cooper peak 6–9 AM)
+ *    06:00 – 09:15  → Speed 2 only  (Santee Cooper peak 6–9 AM)
  *    09:15 – 00:00  → Speed 3
  *
  *  Heater:
@@ -171,9 +171,9 @@ def summerNight() {
 
 def winterPeakStart() {
     if (!isWinter()) { logDebug "winterPeakStart fired but it is summer — skipping"; return }
-    logInfo "Winter peak start (6:00 AM) — pump off, pausing heater"
+    logInfo "Winter peak start (6:00 AM) — dropping to Speed 2, pausing heater"
     saveHeaterState()
-    pumpOff()
+    speed2On()
     heaterOff()
 }
 
@@ -229,10 +229,10 @@ def applyCurrentSchedule() {
         }
     } else {
         // Winter
-        // 06:00–09:15 → pump off (peak)
+        // 06:00–09:15 → Speed 2 (peak)
         if (hhmm >= (6 * 60) && hhmm < (9 * 60 + 15)) {
-            logDebug "applyCurrentSchedule: Winter peak → pump off"
-            pumpOff()
+            logDebug "applyCurrentSchedule: Winter peak → Speed 2"
+            speed2On()
         }
         // All other winter hours → Speed 3
         else {
