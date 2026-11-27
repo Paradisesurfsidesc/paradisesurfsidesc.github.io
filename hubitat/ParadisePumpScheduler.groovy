@@ -59,8 +59,7 @@ def mainPage() {
         }
 
         section("Freeze Protection") {
-            paragraph "Overrides the schedule and forces Speed 3 whenever temperatures drop to critical levels."
-            input "outsideTempSensor", "capability.temperatureMeasurement", title: "Outside air temperature sensor", required: false
+            paragraph "Outside air temperature is polled every 15 minutes from the Paradise weather station. Pool water temperature is read live from the pool sensor. Speed 3 is forced whenever either drops to or below the threshold."
             input "freezeAirThreshold",   "decimal", title: "Outside air freeze threshold (°F)", defaultValue: 35, required: false
             input "freezeWaterThreshold", "decimal", title: "Pool water freeze threshold (°F)",  defaultValue: 38, required: false
         }
@@ -124,11 +123,14 @@ def initialize() {
     schedule("0 1 0 1 4 ?",  "transitionToSummer")   // April 1 at 00:01
     schedule("0 1 0 1 11 ?", "transitionToWinter")   // November 1 at 00:01
 
-    // ── Freeze protection subscriptions ───────────────────────────────────────
-    if (outsideTempSensor) subscribe(outsideTempSensor, "temperature", outsideTempHandler)
-    if (poolTempIn)        subscribe(poolTempIn,        "temperature", waterTempHandler)
+    // ── Freeze protection ─────────────────────────────────────────────────────
+    // Outside air: poll Paradise weather API every 15 min
+    // Pool water:  subscribe to poolTempIn device directly
+    schedule("0 0/15 * * * ?", "pollWeatherTemp")
+    if (poolTempIn) subscribe(poolTempIn, "temperature", waterTempHandler)
 
     applyCurrentSchedule()
+    runIn(5, "pollWeatherTemp")  // immediate first poll after init
 }
 
 // ─── Season helpers ───────────────────────────────────────────────────────────
@@ -216,28 +218,41 @@ def transitionToWinter() {
 
 // ─── Freeze protection ────────────────────────────────────────────────────────
 
-def outsideTempHandler(evt) {
-    logDebug "Outside temp: ${evt.value}°F"
-    checkFreezeProtection()
+def pollWeatherTemp() {
+    def uri = "https://paradise-weather.paradise-surfsidesc.workers.dev/api/weather"
+    try {
+        httpGet(uri) { resp ->
+            if (resp.status == 200 && resp.data?.ok) {
+                def tempF = resp.data.temp_f as BigDecimal
+                state.outsideAirTempF = tempF
+                logDebug "Weather poll: outside air = ${tempF}°F"
+                checkFreezeProtection()
+            } else {
+                logWarn "Weather poll: unexpected response status ${resp.status}"
+            }
+        }
+    } catch (e) {
+        logWarn "Weather poll failed: ${e}"
+    }
 }
 
 def waterTempHandler(evt) {
-    logDebug "Pool water temp: ${evt.value}°F"
+    logDebug "Pool water temp event: ${evt.value}°F"
     checkFreezeProtection()
 }
 
 def checkFreezeProtection() {
-    def airTemp   = outsideTempSensor ? (outsideTempSensor.currentTemperature as BigDecimal) : null
-    def waterTemp = poolTempIn        ? (poolTempIn.currentTemperature        as BigDecimal) : null
+    def airTemp   = state.outsideAirTempF != null ? (state.outsideAirTempF as BigDecimal) : null
+    def waterTemp = poolTempIn            ? (poolTempIn.currentTemperature as BigDecimal)  : null
     def airLimit  = (settings.freezeAirThreshold   ?: 35) as BigDecimal
-    def waterLimit= (settings.freezeWaterThreshold ?: 38) as BigDecimal
+    def waterLimit = (settings.freezeWaterThreshold ?: 38) as BigDecimal
 
-    boolean triggered = (airTemp   != null && airTemp   <= airLimit) ||
+    boolean triggered = (airTemp   != null && airTemp   <= airLimit)  ||
                         (waterTemp  != null && waterTemp  <= waterLimit)
 
     if (triggered && !state.freezeProtect) {
         state.freezeProtect = true
-        logWarn "FREEZE PROTECTION ON — air: ${airTemp != null ? airTemp + '°F' : 'unknown'}, water: ${waterTemp != null ? waterTemp + '°F' : 'unknown'} → forcing Speed 3"
+        logWarn "FREEZE PROTECTION ON — air: ${airTemp != null ? airTemp + '°F' : 'no data'}, water: ${waterTemp != null ? waterTemp + '°F' : 'no data'} → forcing Speed 3"
         speed3On()
     } else if (!triggered && state.freezeProtect) {
         state.freezeProtect = false
