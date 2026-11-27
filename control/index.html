@@ -1,7 +1,7 @@
 <!-- paradise-dashboard.html -->
-<!-- Date - 2026-11-27 (updated) -->
-<!-- Version - 2.1.0 -->
-<!-- Notes - Add Feedback tab: GET/DELETE /api/feedback, star breakdown, filter by rating, delete entries -->
+<!-- Date - 2026-11-27 -->
+<!-- Version - 3.0.0 -->
+<!-- Notes - Restructure tabs: Pool sub-tabs (Pump/Temp/Chem/Service), add Water Heater, Lighting, Energy screens -->
 <!-- Author - David Taylor -->
 <!DOCTYPE html>
 <html lang="en">
@@ -125,7 +125,7 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 .tab {
-  flex: 1; display: flex; flex-direction: column;
+  flex: 1; flex-shrink:0; min-width:60px; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 3px;
   cursor: pointer; color: var(--muted2);
   font-family: var(--fSans); font-size: 10px; font-weight: 600;
@@ -626,6 +626,14 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
   .leak-grid { grid-template-columns: repeat(4,1fr); }
   .screen { max-width: 760px; margin: 0 auto; }
 }
+
+/* ── Pool sub-tabs ── */
+.pool-sub-content { display: none; }
+.pool-sub-content.active { display: block; }
+
+/* ── UV / status banners ── */
+.uv-fail-banner { background:var(--redBg); border:1px solid var(--redBorder); border-radius:var(--r); padding:14px 16px; margin-bottom:12px; display:flex; align-items:center; gap:12px; }
+.uv-ok-banner   { background:var(--greenBg); border:1px solid var(--greenBorder); border-radius:var(--r); padding:14px 16px; margin-bottom:12px; display:flex; align-items:center; gap:12px; }
 </style>
 </head>
 <body>
@@ -675,7 +683,7 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
     </div>
   </div>
 
-  <div class="metric-card" onclick="goTo('pump')">
+  <div class="metric-card" onclick="goToPool('pump')">
     <div class="metric-card-bar" id="mc-pump-bar"></div>
     <div class="metric-card-body">
       <div class="metric-card-label">Pump</div>
@@ -689,10 +697,10 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
     </div>
   </div>
 
-  <div class="metric-card" onclick="goTo('temp')">
+  <div class="metric-card" onclick="goToPool('temp')">
     <div class="metric-card-bar" id="mc-temp-bar"></div>
     <div class="metric-card-body">
-      <div class="metric-card-label">Temp &amp; Heater</div>
+      <div class="metric-card-label">Pool Temp &amp; Heat</div>
       <div class="metric-card-value" id="mc-temp-val">—</div>
       <div class="metric-card-sub"   id="mc-temp-sub">—</div>
       <div class="metric-card-pill"  id="mc-temp-pill"></div>
@@ -717,7 +725,7 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
     </div>
   </div>
 
-  <div class="metric-card" onclick="goTo('chem')">
+  <div class="metric-card" onclick="goToPool('chem')">
     <div class="metric-card-bar" id="mc-chem-bar" style="background:rgba(242,193,75,0.4);"></div>
     <div class="metric-card-body">
       <div class="metric-card-label">Chemicals</div>
@@ -745,10 +753,10 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
     </div>
   </div>
 
-  <div class="metric-card" onclick="goTo('service')">
+  <div class="metric-card" onclick="goToPool('svc')">
     <div class="metric-card-bar" id="mc-svc-bar"></div>
     <div class="metric-card-body">
-      <div class="metric-card-label">Pool Service · Southstrand PM</div>
+      <div class="metric-card-label">Pool Service</div>
       <div class="metric-card-value" id="mc-svc-val">—</div>
       <div class="metric-card-sub"   id="mc-svc-sub">—</div>
       <div class="metric-card-pill"  id="mc-svc-pill"></div>
@@ -762,243 +770,250 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 </div><!-- /overview -->
 
 <!-- ════════════════════════════════════════
-     SCREEN 2 · PUMP
+     SCREEN 2 · POOL
 ════════════════════════════════════════ -->
-<div class="screen" id="screen-pump">
+<div class="screen" id="screen-pool">
 
-  <div class="peak-banner summer" id="pb-pump">
-    <div class="pb-icon" id="pb-pump-icon">☀️</div>
-    <div class="pb-body"><div class="pb-title" id="pb-pump-title">—</div><div class="pb-sub" id="pb-pump-sub"></div></div>
-    <div class="pb-right"><div class="pb-next-label">Next</div><div class="pb-next-val" id="pb-pump-next">—</div></div>
+  <!-- Pool sub-tab bar -->
+  <div class="inv-subtabs" id="pool-subtabs">
+    <button class="inv-subtab active" id="psub-pump" onclick="switchPoolSub('pump')">💧 Pump</button>
+    <button class="inv-subtab"        id="psub-temp" onclick="switchPoolSub('temp')">🌡️ Temp</button>
+    <button class="inv-subtab"        id="psub-chem" onclick="switchPoolSub('chem')">🧪 Chem</button>
+    <button class="inv-subtab"        id="psub-svc"  onclick="switchPoolSub('svc')">🔧 Service</button>
   </div>
 
-  <div class="card">
-    <div class="card-label">Current Speed</div>
-    <div class="card-value card-value-xl" id="p-speed">—</div>
-    <div class="card-sub" id="p-rpm">—</div>
-    <div style="margin-top:12px;" id="p-pill"></div>
-  </div>
+  <!-- ─── Pump sub-screen ─── -->
+  <div id="pool-sub-pump" class="pool-sub-content active">
 
-  <div class="relay-pair">
-    <div class="relay-card" id="r1-card">
-      <div class="relay-name">Relay 1 · Speed 2</div>
-      <div class="relay-rpm">2,000</div>
-      <div class="relay-unit">RPM</div>
-      <div class="bar-track"><div class="bar-fill bar-gold" id="r1-bar" style="width:0%"></div></div>
-      <div style="margin-top:8px;" id="r1-pill"></div>
+    <div class="peak-banner summer" id="pb-pump">
+      <div class="pb-icon" id="pb-pump-icon">☀️</div>
+      <div class="pb-body"><div class="pb-title" id="pb-pump-title">—</div><div class="pb-sub" id="pb-pump-sub"></div></div>
+      <div class="pb-right"><div class="pb-next-label">Next</div><div class="pb-next-val" id="pb-pump-next">—</div></div>
     </div>
-    <div class="relay-card" id="r2-card">
-      <div class="relay-name">Relay 2 · Speed 3</div>
-      <div class="relay-rpm">3,000</div>
-      <div class="relay-unit">RPM</div>
-      <div class="bar-track"><div class="bar-fill bar-blue" id="r2-bar" style="width:0%"></div></div>
-      <div style="margin-top:8px;" id="r2-pill"></div>
+
+    <div class="card">
+      <div class="card-label">Current Speed</div>
+      <div class="card-value card-value-xl" id="p-speed">—</div>
+      <div class="card-sub" id="p-rpm">—</div>
+      <div style="margin-top:12px;" id="p-pill"></div>
     </div>
-  </div>
 
-  <div class="card">
-    <div class="card-label">Pool Temp</div>
-    <div class="card-value" id="p-temp">—°</div>
-    <div class="card-sub"   id="p-runtime">Target runtime: —</div>
-  </div>
-
-  <div class="card">
-    <div class="card-label">Peak Savings · This Month</div>
-    <div class="savings-val" id="p-savings">$—</div>
-    <div class="card-sub" id="p-savings-sub">Estimated demand charge avoided</div>
-  </div>
-
-  <div class="card">
-    <div class="card-label" style="margin-bottom:8px;">Today's Schedule · <span id="p-season">—</span></div>
-    <div class="timeline-track" id="p-timeline"><div class="tl-now" id="p-tl-now"></div></div>
-    <div class="tl-labels" id="p-tl-labels"></div>
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;">
-      <div style="display:flex;align-items:center;gap:6px;font-size:13px;"><div style="width:12px;height:12px;border-radius:3px;background:#7fd0ff;"></div>Speed 3</div>
-      <div style="display:flex;align-items:center;gap:6px;font-size:13px;"><div style="width:12px;height:12px;border-radius:3px;background:var(--accent);"></div>Speed 2</div>
-      <div style="display:flex;align-items:center;gap:6px;font-size:13px;"><div style="width:12px;height:12px;border-radius:3px;background:var(--redBg);border:1px solid var(--red);"></div>Peak</div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-label" style="margin-bottom:10px;">Event Log</div>
-    <div class="log-wrap" id="p-log"><div class="empty">Loading…</div></div>
-  </div>
-
-</div><!-- /pump -->
-
-<!-- ════════════════════════════════════════
-     SCREEN 3 · TEMP & HEAT
-════════════════════════════════════════ -->
-<div class="screen" id="screen-temp">
-
-  <div class="card">
-    <div class="card-label">Pool Temp · In</div>
-    <div class="card-value card-value-xl" id="t-temp">—°</div>
-    <div class="card-sub">Live · Pool Temp In sensor</div>
-  </div>
-
-  <div class="card">
-    <div class="card-label">Heater · Qubino Fireman Switch</div>
-    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
-      <div style="font-size:48px;" id="t-heater-icon">💤</div>
-      <div>
-        <div style="font-family:var(--fSerif);font-size:36px;font-weight:700;" id="t-heater-state">—</div>
-        <div style="font-size:14px;color:var(--muted);margin-top:4px;" id="t-heater-note">AquaCal SuperQuiet 120</div>
+    <div class="relay-pair">
+      <div class="relay-card" id="r1-card">
+        <div class="relay-name">Relay 1 · Speed 2</div>
+        <div class="relay-rpm">2,000</div>
+        <div class="relay-unit">RPM</div>
+        <div class="bar-track"><div class="bar-fill bar-gold" id="r1-bar" style="width:0%"></div></div>
+        <div style="margin-top:8px;" id="r1-pill"></div>
+      </div>
+      <div class="relay-card" id="r2-card">
+        <div class="relay-name">Relay 2 · Speed 3</div>
+        <div class="relay-rpm">3,000</div>
+        <div class="relay-unit">RPM</div>
+        <div class="bar-track"><div class="bar-fill bar-blue" id="r2-bar" style="width:0%"></div></div>
+        <div style="margin-top:8px;" id="r2-pill"></div>
       </div>
     </div>
-    <button class="btn btn-glass" id="t-heater-btn" onclick="toggleHeater()">Toggle Heater</button>
-  </div>
 
-  <div class="card">
-    <div class="card-label">Air Temp · Tempest Station 204460</div>
-    <div class="card-value" id="t-air">—°F</div>
-    <div class="card-sub"   id="t-cop">COP: — · Current efficiency</div>
-    <div style="font-size:15px;color:var(--muted);margin-top:8px;font-weight:600;" id="t-cop-note"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-label" style="margin-bottom:14px;">Time to Target Temp</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
-      <div>
-        <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Target °F</div>
-        <input type="number" class="num-inp" id="t-target" value="82" min="70" max="95" oninput="calcTTT()">
-      </div>
-      <div>
-        <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Pool gallons</div>
-        <input type="number" class="num-inp" id="t-vol" value="10000" oninput="calcTTT()">
-      </div>
+    <div class="card">
+      <div class="card-label">Pool Temp</div>
+      <div class="card-value" id="p-temp">—°</div>
+      <div class="card-sub"   id="p-runtime">Target runtime: —</div>
     </div>
-    <div class="stat-row"><span class="stat-key">Estimated time</span><span class="stat-val" id="t-ttt">—</span></div>
-    <div class="stat-row"><span class="stat-key">Heater output</span><span class="stat-val">113,000 BTU/hr</span></div>
-    <div class="stat-row"><span class="stat-key">Effective COP</span><span class="stat-val" id="t-cop2">—</span></div>
-    <div class="stat-row"><span class="stat-key">Adjusted output</span><span class="stat-val" id="t-adjbtu">—</span></div>
-  </div>
 
-  <div class="card">
-    <div class="card-label" style="margin-bottom:8px;">Energy Cost · Santee Cooper RG-25</div>
-    <div class="stat-row"><span class="stat-key">Input draw</span><span class="stat-val">5.4 kW</span></div>
-    <div class="stat-row"><span class="stat-key">Energy rate</span><span class="stat-val">$0.0792 / kWh</span></div>
-    <div class="stat-row"><span class="stat-key">Cost per hour</span><span class="stat-val">$0.43</span></div>
-    <div class="stat-row"><span class="stat-key">Cost to reach target</span><span class="stat-val" id="t-cost">—</span></div>
-    <div class="stat-row"><span class="stat-key">Demand charge risk</span><span class="stat-val" id="t-demand">—</span></div>
-    <div class="stat-row"><span class="stat-key">⚡ Peak window</span><span class="stat-val" id="t-peakwin" style="color:var(--accent);">—</span></div>
-  </div>
-
-  <div class="card">
-    <div class="card-label" style="margin-bottom:8px;">Air Temp · 7 Day History</div>
-    <div class="chart-wrap"><canvas id="chart-temp"></canvas></div>
-  </div>
-
-</div><!-- /temp -->
-
-<!-- ════════════════════════════════════════
-     SCREEN 4 · CHEMICALS
-════════════════════════════════════════ -->
-<div class="screen" id="screen-chem">
-
-  <div class="card">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <div class="card-label" style="margin-bottom:0;">ORP</div>
-      <span id="chem-sensor-pill"></span>
+    <div class="card">
+      <div class="card-label">Peak Savings · This Month</div>
+      <div class="savings-val" id="p-savings">$—</div>
+      <div class="card-sub" id="p-savings-sub">Estimated demand charge avoided</div>
     </div>
-    <div class="card-value" id="chem-orp-val">—</div>
-    <div class="card-sub" id="chem-orp-range">Target: 650–800 mV · SC DHEC chlorine proxy</div>
-    <div style="margin-top:6px;font-size:13px;color:var(--muted);" id="chem-fc-est"></div>
-    <div style="margin-top:12px;" id="chem-orp-pill"></div>
-    <div style="font-size:12px;color:var(--muted2);margin-top:10px;" id="chem-last-updated"></div>
-  </div>
 
-  <div class="card">
-    <div class="card-label">pH</div>
-    <div class="card-value" id="chem-ph-val">—</div>
-    <div class="card-sub" id="chem-ph-range">Target: 7.2–7.8 · SC DHEC range 7.0–7.8</div>
-    <div style="margin-top:12px;" id="chem-ph-pill"></div>
-  </div>
-
-  <div class="chem-ph">
-    <div class="chem-ph-icon">🌊</div>
-    <div class="chem-ph-title">Flow Rate — Meter Pending</div>
-    <div class="chem-ph-sub">Target: 1 turnover / 8 hrs · 10,000 gal</div>
-  </div>
-
-  <div class="card">
-    <div class="card-label" style="margin-bottom:10px;">Rain Events · Last 30 Days · Tempest 204460</div>
-    <div class="chart-wrap" style="height:150px;"><canvas id="chart-rain"></canvas></div>
-    <div style="margin-top:12px;" id="rain-msg"></div>
-  </div>
-
-  <div class="card">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <div class="card-label" style="margin-bottom:0;">Chemistry Season Report</div>
-      <div style="display:flex;gap:6px;">
-        <button class="btn-sm btn-glass" onclick="exportChemCSV()">⬇ CSV</button>
-        <button class="btn-sm btn-glass" onclick="clearSensorLog()" title="Clear auto-logged sensor history">🗑</button>
+    <div class="card">
+      <div class="card-label" style="margin-bottom:8px;">Today's Schedule · <span id="p-season">—</span></div>
+      <div class="timeline-track" id="p-timeline"><div class="tl-now" id="p-tl-now"></div></div>
+      <div class="tl-labels" id="p-tl-labels"></div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;"><div style="width:12px;height:12px;border-radius:3px;background:#7fd0ff;"></div>Speed 3</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;"><div style="width:12px;height:12px;border-radius:3px;background:var(--accent);"></div>Speed 2</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;"><div style="width:12px;height:12px;border-radius:3px;background:var(--redBg);border:1px solid var(--red);"></div>Peak</div>
       </div>
     </div>
-    <div id="chem-report-content"><div class="empty">No readings logged yet. Sensor data is recorded automatically every 30 minutes while this dashboard is open and the Atlas sensor is online.</div></div>
-  </div>
 
-  <div class="card">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <div class="card-label" style="margin-bottom:0;">Alert Thresholds</div>
-      <button class="btn-sm btn-glass" onclick="resetThresholds()">Reset</button>
+    <div class="card">
+      <div class="card-label" style="margin-bottom:10px;">Event Log</div>
+      <div class="log-wrap" id="p-log"><div class="empty">Loading…</div></div>
     </div>
-    <div style="display:grid;gap:10px;">
-      <div style="display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;">
-        <div style="font-size:12px;font-weight:700;color:var(--muted2);width:52px;">ORP</div>
+
+  </div><!-- /pool-sub-pump -->
+
+  <!-- ─── Temp sub-screen ─── -->
+  <div id="pool-sub-temp" class="pool-sub-content">
+
+    <div class="card">
+      <div class="card-label">Pool Temp · In</div>
+      <div class="card-value card-value-xl" id="t-temp">—°</div>
+      <div class="card-sub">Live · Pool Temp In sensor</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Heater · Qubino Fireman Switch</div>
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+        <div style="font-size:48px;" id="t-heater-icon">💤</div>
         <div>
-          <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">Low (mV)</div>
-          <input type="number" class="num-inp" id="th-orp-low" value="650" min="400" max="900" step="10">
-        </div>
-        <div>
-          <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">High (mV)</div>
-          <input type="number" class="num-inp" id="th-orp-high" value="800" min="400" max="900" step="10">
+          <div style="font-family:var(--fSerif);font-size:36px;font-weight:700;" id="t-heater-state">—</div>
+          <div style="font-size:14px;color:var(--muted);margin-top:4px;" id="t-heater-note">AquaCal SuperQuiet 120</div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;">
-        <div style="font-size:12px;font-weight:700;color:var(--muted2);width:52px;">pH</div>
+      <button class="btn btn-glass" id="t-heater-btn" onclick="toggleHeater()">Toggle Heater</button>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Air Temp · Tempest Station 204460</div>
+      <div class="card-value" id="t-air">—°F</div>
+      <div class="card-sub"   id="t-cop">COP: — · Current efficiency</div>
+      <div style="font-size:15px;color:var(--muted);margin-top:8px;font-weight:600;" id="t-cop-note"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="margin-bottom:14px;">Time to Target Temp</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
         <div>
-          <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">Low</div>
-          <input type="number" class="num-inp" id="th-ph-low" value="7.2" min="6.0" max="8.5" step="0.1">
+          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Target °F</div>
+          <input type="number" class="num-inp" id="t-target" value="82" min="70" max="95" oninput="calcTTT()">
         </div>
         <div>
-          <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">High</div>
-          <input type="number" class="num-inp" id="th-ph-high" value="7.8" min="6.0" max="8.5" step="0.1">
+          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Pool gallons</div>
+          <input type="number" class="num-inp" id="t-vol" value="10000" oninput="calcTTT()">
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;">
-        <div style="font-size:12px;font-weight:700;color:var(--muted2);width:52px;">Free Cl</div>
-        <div>
-          <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">Low (ppm)</div>
-          <input type="number" class="num-inp" id="th-cl-low" value="1.0" min="0" max="5" step="0.1">
-        </div>
-        <div>
-          <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">High (ppm)</div>
-          <input type="number" class="num-inp" id="th-cl-high" value="8.0" min="1" max="20" step="0.5">
+      <div class="stat-row"><span class="stat-key">Estimated time</span><span class="stat-val" id="t-ttt">—</span></div>
+      <div class="stat-row"><span class="stat-key">Heater output</span><span class="stat-val">113,000 BTU/hr</span></div>
+      <div class="stat-row"><span class="stat-key">Effective COP</span><span class="stat-val" id="t-cop2">—</span></div>
+      <div class="stat-row"><span class="stat-key">Adjusted output</span><span class="stat-val" id="t-adjbtu">—</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="margin-bottom:8px;">Energy Cost · Santee Cooper RG-25</div>
+      <div class="stat-row"><span class="stat-key">Input draw</span><span class="stat-val">5.4 kW</span></div>
+      <div class="stat-row"><span class="stat-key">Energy rate</span><span class="stat-val">$0.0792 / kWh</span></div>
+      <div class="stat-row"><span class="stat-key">Cost per hour</span><span class="stat-val">$0.43</span></div>
+      <div class="stat-row"><span class="stat-key">Cost to reach target</span><span class="stat-val" id="t-cost">—</span></div>
+      <div class="stat-row"><span class="stat-key">Demand charge risk</span><span class="stat-val" id="t-demand">—</span></div>
+      <div class="stat-row"><span class="stat-key">⚡ Peak window</span><span class="stat-val" id="t-peakwin" style="color:var(--accent);">—</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="margin-bottom:8px;">Air Temp · 7 Day History</div>
+      <div class="chart-wrap"><canvas id="chart-temp"></canvas></div>
+    </div>
+
+  </div><!-- /pool-sub-temp -->
+
+  <!-- ─── Chem sub-screen ─── -->
+  <div id="pool-sub-chem" class="pool-sub-content">
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div class="card-label" style="margin-bottom:0;">ORP</div>
+        <span id="chem-sensor-pill"></span>
+      </div>
+      <div class="card-value" id="chem-orp-val">—</div>
+      <div class="card-sub" id="chem-orp-range">Target: 650–800 mV · SC DHEC chlorine proxy</div>
+      <div style="margin-top:6px;font-size:13px;color:var(--muted);" id="chem-fc-est"></div>
+      <div style="margin-top:12px;" id="chem-orp-pill"></div>
+      <div style="font-size:12px;color:var(--muted2);margin-top:10px;" id="chem-last-updated"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">pH</div>
+      <div class="card-value" id="chem-ph-val">—</div>
+      <div class="card-sub" id="chem-ph-range">Target: 7.2–7.8 · SC DHEC range 7.0–7.8</div>
+      <div style="margin-top:12px;" id="chem-ph-pill"></div>
+    </div>
+
+    <div class="chem-ph">
+      <div class="chem-ph-icon">🌊</div>
+      <div class="chem-ph-title">Flow Rate — Meter Pending</div>
+      <div class="chem-ph-sub">Target: 1 turnover / 8 hrs · 10,000 gal</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="margin-bottom:10px;">Rain Events · Last 30 Days · Tempest 204460</div>
+      <div class="chart-wrap" style="height:150px;"><canvas id="chart-rain"></canvas></div>
+      <div style="margin-top:12px;" id="rain-msg"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div class="card-label" style="margin-bottom:0;">Chemistry Season Report</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-sm btn-glass" onclick="exportChemCSV()">⬇ CSV</button>
+          <button class="btn-sm btn-glass" onclick="clearSensorLog()" title="Clear auto-logged sensor history">🗑</button>
         </div>
       </div>
+      <div id="chem-report-content"><div class="empty">No readings logged yet. Sensor data is recorded automatically every 30 minutes while this dashboard is open and the Atlas sensor is online.</div></div>
     </div>
-    <button class="btn btn-gold" style="margin-top:14px;width:100%;" onclick="saveThresholds()">Save Thresholds</button>
-  </div>
 
-  <div class="card">
-    <div class="card-label" style="margin-bottom:14px;">Chemical Treatment Log</div>
-    <select class="treat-sel" id="treat-type" style="width:100%;margin-bottom:8px;">
-      <option>Chlorine shock</option><option>Liquid chlorine</option>
-      <option>pH Up</option><option>pH Down</option>
-      <option>Algaecide</option><option>Clarifier</option>
-      <option>Stabilizer</option><option>Alkalinity Up</option><option>Other</option>
-    </select>
-    <div class="treat-row">
-      <input type="text"   class="treat-inp" id="treat-note" placeholder="Notes (optional)">
-      <input type="number" class="treat-inp" id="treat-amt"  placeholder="Amount" style="max-width:90px;">
-      <button class="treat-btn" onclick="addTreatment()">+ Log</button>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div class="card-label" style="margin-bottom:0;">Alert Thresholds</div>
+        <button class="btn-sm btn-glass" onclick="resetThresholds()">Reset</button>
+      </div>
+      <div style="display:grid;gap:10px;">
+        <div style="display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;">
+          <div style="font-size:12px;font-weight:700;color:var(--muted2);width:52px;">ORP</div>
+          <div>
+            <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">Low (mV)</div>
+            <input type="number" class="num-inp" id="th-orp-low" value="650" min="400" max="900" step="10">
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">High (mV)</div>
+            <input type="number" class="num-inp" id="th-orp-high" value="800" min="400" max="900" step="10">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;">
+          <div style="font-size:12px;font-weight:700;color:var(--muted2);width:52px;">pH</div>
+          <div>
+            <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">Low</div>
+            <input type="number" class="num-inp" id="th-ph-low" value="7.2" min="6.0" max="8.5" step="0.1">
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">High</div>
+            <input type="number" class="num-inp" id="th-ph-high" value="7.8" min="6.0" max="8.5" step="0.1">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;">
+          <div style="font-size:12px;font-weight:700;color:var(--muted2);width:52px;">Free Cl</div>
+          <div>
+            <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">Low (ppm)</div>
+            <input type="number" class="num-inp" id="th-cl-low" value="1.0" min="0" max="5" step="0.1">
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--muted2);margin-bottom:3px;">High (ppm)</div>
+            <input type="number" class="num-inp" id="th-cl-high" value="8.0" min="1" max="20" step="0.5">
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-gold" style="margin-top:14px;width:100%;" onclick="saveThresholds()">Save Thresholds</button>
     </div>
-    <hr>
-    <div id="treat-log"><div class="empty">No treatments logged yet.</div></div>
-  </div>
 
-</div><!-- /chem -->
+    <div class="card">
+      <div class="card-label" style="margin-bottom:14px;">Chemical Treatment Log</div>
+      <select class="treat-sel" id="treat-type" style="width:100%;margin-bottom:8px;">
+        <option>Chlorine shock</option><option>Liquid chlorine</option>
+        <option>pH Up</option><option>pH Down</option>
+        <option>Algaecide</option><option>Clarifier</option>
+        <option>Stabilizer</option><option>Alkalinity Up</option><option>Other</option>
+      </select>
+      <div class="treat-row">
+        <input type="text"   class="treat-inp" id="treat-note" placeholder="Notes (optional)">
+        <input type="number" class="treat-inp" id="treat-amt"  placeholder="Amount" style="max-width:90px;">
+        <button class="treat-btn" onclick="addTreatment()">+ Log</button>
+      </div>
+      <hr>
+      <div id="treat-log"><div class="empty">No treatments logged yet.</div></div>
+    </div>
+
+  </div><!-- /pool-sub-chem -->
 
 <!-- ════════════════════════════════════════
      SCREEN 5 · HVAC & ENERGY
@@ -1013,6 +1028,57 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
       <div class="pb-next-val" id="pb-hvac-demand" style="color:var(--red);">—</div>
     </div>
   </div>
+
+  <div class="sec-head">UV Air Treatment — Downstairs</div>
+
+  <div id="uv-fail-banner" style="display:none;" class="uv-fail-banner">
+    <div style="font-size:28px;">⚠️</div>
+    <div>
+      <div style="font-size:15px;font-weight:700;color:var(--red);">UV Bulb Failure Detected</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:2px;" id="uv-fail-msg">System on but power draw below 5 W — bulb may have failed</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div class="card-label" style="margin-bottom:0;">UV System · Main Floor HVAC</div>
+      <span id="uv-pill"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+      <div style="font-size:40px;" id="uv-icon">💤</div>
+      <div style="flex:1;">
+        <div style="font-family:var(--fSerif);font-size:32px;font-weight:700;" id="uv-state">—</div>
+        <div style="font-size:14px;color:var(--muted);margin-top:4px;" id="uv-note">Follows Main Floor HVAC operating state</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted2);margin-bottom:3px;">Power Draw</div>
+        <div style="font-family:var(--fMono);font-size:20px;font-weight:700;" id="uv-watts">— W</div>
+      </div>
+    </div>
+    <button class="btn btn-glass" id="uv-btn" onclick="toggleUV()" style="margin-bottom:0;">Toggle UV System</button>
+  </div>
+
+  <div class="sec-head">Automation Admin</div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:10px;">UV Controller · Paradise UV Controller</div>
+    <div class="stat-row"><span class="stat-key">Trigger device</span><span class="stat-val">Main Floor Ecobee (device 3)</span></div>
+    <div class="stat-row"><span class="stat-key">HVAC state</span><span class="stat-val" id="auto-hvac-state">—</span></div>
+    <div class="stat-row"><span class="stat-key">UV active when</span><span class="stat-val">HVAC ≠ idle</span></div>
+    <div class="stat-row"><span class="stat-key">UV off when</span><span class="stat-val">HVAC returns to idle</span></div>
+    <div class="stat-row"><span class="stat-key">Bulb failure threshold</span><span class="stat-val">≤ 5 W (needs power monitoring device)</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:10px;">Pump Scheduler · Paradise Pump Scheduler</div>
+    <div class="stat-row"><span class="stat-key">Season</span><span class="stat-val" id="auto-season">—</span></div>
+    <div class="stat-row"><span class="stat-key">Peak hours</span><span class="stat-val" id="auto-peak">—</span></div>
+    <div class="stat-row"><span class="stat-key">Speed 3 window</span><span class="stat-val" id="auto-s3win">—</span></div>
+    <div class="stat-row"><span class="stat-key">Freeze air threshold</span><span class="stat-val">≤ 35°F → Force Speed 3</span></div>
+    <div class="stat-row"><span class="stat-key">Freeze water threshold</span><span class="stat-val">≤ 38°F → Force Speed 3</span></div>
+  </div>
+
+  <div class="sec-head">Thermostats</div>
 
   <div class="hvac-card">
     <div class="hvac-floor">Paradise Upstairs <span id="h-up-pill"></span></div>
@@ -1055,6 +1121,211 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 </div><!-- /hvac -->
 
 <!-- ════════════════════════════════════════
+     SCREEN · WATER HEATER
+════════════════════════════════════════ -->
+<div class="screen" id="screen-water-heater">
+
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div class="card-label" style="margin-bottom:0;">Water Heater</div>
+      <span id="wh-pill"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+      <div style="font-size:48px;" id="wh-icon">💤</div>
+      <div>
+        <div style="font-family:var(--fSerif);font-size:36px;font-weight:700;" id="wh-state">—</div>
+        <div style="font-size:14px;color:var(--muted);margin-top:4px;">Electric water heater · ~4.5 kW</div>
+      </div>
+    </div>
+    <button class="btn btn-glass" id="wh-btn" onclick="toggleWaterHeater()" disabled>Toggle Water Heater</button>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:8px;">Power &amp; Cost · Santee Cooper RG-25</div>
+    <div class="stat-row"><span class="stat-key">Draw when active</span><span class="stat-val">4.5 kW</span></div>
+    <div class="stat-row"><span class="stat-key">Energy rate</span><span class="stat-val">$0.0792 / kWh</span></div>
+    <div class="stat-row"><span class="stat-key">Cost per hour (active)</span><span class="stat-val">$0.36</span></div>
+    <div class="stat-row"><span class="stat-key">Avg hrs heating / day</span><span class="stat-val">3–4 hrs</span></div>
+    <div class="stat-row"><span class="stat-key">Est. monthly cost</span><span class="stat-val">~$32–43</span></div>
+    <div class="stat-row"><span class="stat-key">Peak demand risk</span><span class="stat-val" id="wh-peak-risk">—</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:8px;">Peak Avoidance Savings</div>
+    <div class="card-sub" style="margin-bottom:12px;">Scheduling the water heater off during Santee Cooper peak hours avoids demand charges.</div>
+    <div class="stat-row"><span class="stat-key">Demand charge / kW peak</span><span class="stat-val">$8.00 / kW</span></div>
+    <div class="stat-row"><span class="stat-key">Avoidable demand</span><span class="stat-val">4.5 kW × $8 = $36 / mo</span></div>
+    <div class="stat-row"><span class="stat-key">Annual savings est.</span><span class="stat-val" style="color:var(--green);">~$360–432 / yr</span></div>
+  </div>
+
+  <div class="card" style="background:var(--accentBg);border-color:var(--yellowBorder);">
+    <div class="card-label" style="color:var(--accent);">Setup Required</div>
+    <div class="card-sub" style="line-height:1.6;">Water heater on/off control requires a Hubitat Z-Wave or Zigbee switch at the breaker (e.g. Zooz ZEN15 heavy-duty plug). Once installed, add the device ID to the weather worker's <code style="background:rgba(255,255,255,0.1);padding:1px 5px;border-radius:4px;">WATER_HEATER_DEVICE_ID</code> secret and deploy.</div>
+  </div>
+
+</div><!-- /water-heater -->
+
+<!-- ════════════════════════════════════════
+     SCREEN · LIGHTING
+════════════════════════════════════════ -->
+<div class="screen" id="screen-lighting">
+
+  <div class="sec-head">Inside</div>
+
+  <div class="relay-pair" style="margin-bottom:0;">
+    <div class="relay-card" id="light-living-card">
+      <div class="relay-name">Living / Dining</div>
+      <div style="font-size:28px;margin:8px 0;" id="light-living-icon">💡</div>
+      <div class="relay-unit" id="light-living-state">—</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn-sm btn-gold"  style="flex:1;" onclick="lightCmd('living','on')">On</button>
+        <button class="btn-sm btn-glass" style="flex:1;" onclick="lightCmd('living','off')">Off</button>
+      </div>
+    </div>
+    <div class="relay-card" id="light-primary-card">
+      <div class="relay-name">Primary Bed</div>
+      <div style="font-size:28px;margin:8px 0;" id="light-primary-icon">💡</div>
+      <div class="relay-unit" id="light-primary-state">—</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn-sm btn-gold"  style="flex:1;" onclick="lightCmd('primary','on')">On</button>
+        <button class="btn-sm btn-glass" style="flex:1;" onclick="lightCmd('primary','off')">Off</button>
+      </div>
+    </div>
+  </div>
+  <div class="relay-pair">
+    <div class="relay-card" id="light-guest-card">
+      <div class="relay-name">Guest Rooms</div>
+      <div style="font-size:28px;margin:8px 0;" id="light-guest-icon">💡</div>
+      <div class="relay-unit" id="light-guest-state">—</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn-sm btn-gold"  style="flex:1;" onclick="lightCmd('guest','on')">On</button>
+        <button class="btn-sm btn-glass" style="flex:1;" onclick="lightCmd('guest','off')">Off</button>
+      </div>
+    </div>
+    <div class="relay-card" id="light-stairs-card">
+      <div class="relay-name">Stairs / Hall</div>
+      <div style="font-size:28px;margin:8px 0;" id="light-stairs-icon">💡</div>
+      <div class="relay-unit" id="light-stairs-state">—</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn-sm btn-gold"  style="flex:1;" onclick="lightCmd('stairs','on')">On</button>
+        <button class="btn-sm btn-glass" style="flex:1;" onclick="lightCmd('stairs','off')">Off</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-head">Outside</div>
+
+  <div class="relay-pair" style="margin-bottom:0;">
+    <div class="relay-card" id="light-pool-card">
+      <div class="relay-name">Pool Deck</div>
+      <div style="font-size:28px;margin:8px 0;" id="light-pool-icon">💡</div>
+      <div class="relay-unit" id="light-pool-state">—</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn-sm btn-gold"  style="flex:1;" onclick="lightCmd('pool','on')">On</button>
+        <button class="btn-sm btn-glass" style="flex:1;" onclick="lightCmd('pool','off')">Off</button>
+      </div>
+    </div>
+    <div class="relay-card" id="light-entry-card">
+      <div class="relay-name">Front Entry</div>
+      <div style="font-size:28px;margin:8px 0;" id="light-entry-icon">💡</div>
+      <div class="relay-unit" id="light-entry-state">—</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn-sm btn-gold"  style="flex:1;" onclick="lightCmd('entry','on')">On</button>
+        <button class="btn-sm btn-glass" style="flex:1;" onclick="lightCmd('entry','off')">Off</button>
+      </div>
+    </div>
+  </div>
+  <div class="relay-pair">
+    <div class="relay-card" id="light-porch-card">
+      <div class="relay-name">Porch / Rear</div>
+      <div style="font-size:28px;margin:8px 0;" id="light-porch-icon">💡</div>
+      <div class="relay-unit" id="light-porch-state">—</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn-sm btn-gold"  style="flex:1;" onclick="lightCmd('porch','on')">On</button>
+        <button class="btn-sm btn-glass" style="flex:1;" onclick="lightCmd('porch','off')">Off</button>
+      </div>
+    </div>
+    <div class="relay-card" style="background:transparent;border-color:transparent;"></div>
+  </div>
+
+  <div class="card" style="background:var(--accentBg);border-color:var(--yellowBorder);">
+    <div class="card-label" style="color:var(--accent);">Setup Required</div>
+    <div class="card-sub" style="line-height:1.6;">Lighting control requires Hubitat-compatible smart switches or plugs for each zone. Once installed, add device IDs to the weather worker. Currently showing placeholder controls — commands are disabled until device IDs are configured.</div>
+  </div>
+
+</div><!-- /lighting -->
+
+<!-- ════════════════════════════════════════
+     SCREEN · ENERGY MONITORING
+════════════════════════════════════════ -->
+<div class="screen" id="screen-energy">
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:4px;">Real-Time Load · Known Systems</div>
+    <div class="card-value" id="en-total-kw">— kW</div>
+    <div class="card-sub" id="en-total-sub">Pool pump + heater + HVAC</div>
+    <div style="margin-top:12px;" id="en-peak-pill"></div>
+  </div>
+
+  <div class="sec-head">By System</div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:10px;">Pool Pump · ZEN16</div>
+    <div class="stat-row"><span class="stat-key">Current speed</span><span class="stat-val" id="en-pump-speed">—</span></div>
+    <div class="stat-row"><span class="stat-key">Draw</span><span class="stat-val" id="en-pump-kw">— kW</span></div>
+    <div class="stat-row"><span class="stat-key">Cost / hr</span><span class="stat-val" id="en-pump-cost">—</span></div>
+    <div class="stat-row"><span class="stat-key">Est. daily cost</span><span class="stat-val" id="en-pump-daily">—</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:10px;">Pool Heater · AquaCal SuperQuiet 120</div>
+    <div class="stat-row"><span class="stat-key">State</span><span class="stat-val" id="en-heat-state">—</span></div>
+    <div class="stat-row"><span class="stat-key">Draw when running</span><span class="stat-val">5.4 kW</span></div>
+    <div class="stat-row"><span class="stat-key">Cost / hr when running</span><span class="stat-val">$0.43</span></div>
+    <div class="stat-row"><span class="stat-key">Peak demand risk</span><span class="stat-val" id="en-heat-peak">—</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:10px;">HVAC · Two Ecobee Units</div>
+    <div class="stat-row"><span class="stat-key">Upstairs state</span><span class="stat-val" id="en-hvac-up">—</span></div>
+    <div class="stat-row"><span class="stat-key">Main floor state</span><span class="stat-val" id="en-hvac-dn">—</span></div>
+    <div class="stat-row"><span class="stat-key">Draw per unit (cooling)</span><span class="stat-val">~2.5–3 kW</span></div>
+    <div class="stat-row"><span class="stat-key">Cost / hr (both cooling)</span><span class="stat-val">~$0.40–0.48</span></div>
+    <div class="stat-row"><span class="stat-key">Peak demand risk (both)</span><span class="stat-val" id="en-hvac-peak">—</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:10px;">Water Heater · Electric</div>
+    <div class="stat-row"><span class="stat-key">Draw when heating</span><span class="stat-val">4.5 kW</span></div>
+    <div class="stat-row"><span class="stat-key">Avg hrs / day</span><span class="stat-val">3–4 hrs</span></div>
+    <div class="stat-row"><span class="stat-key">Est. monthly cost</span><span class="stat-val">~$32–43</span></div>
+    <div class="stat-row"><span class="stat-key">Control</span><span class="stat-val" style="color:var(--accent);">Device ID pending</span></div>
+  </div>
+
+  <div class="sec-head">Santee Cooper RG-25 · Rate Summary</div>
+
+  <div class="card">
+    <div class="stat-row"><span class="stat-key">Energy rate</span><span class="stat-val">$0.0792 / kWh</span></div>
+    <div class="stat-row"><span class="stat-key">Demand charge</span><span class="stat-val">$8.00 / kW peak</span></div>
+    <div class="stat-row"><span class="stat-key">Summer peak hours</span><span class="stat-val">3:00–6:00 PM daily</span></div>
+    <div class="stat-row"><span class="stat-key">Winter peak hours</span><span class="stat-val">6:00–9:00 AM daily</span></div>
+    <div class="stat-row"><span class="stat-key">Demand measurement</span><span class="stat-val">Highest 15-min interval</span></div>
+    <div class="stat-row"><span class="stat-key">Current peak risk</span><span class="stat-val" id="en-demand-risk">—</span></div>
+    <div class="stat-row"><span class="stat-key">Pump scheduler</span><span class="stat-val" style="color:var(--green);">Protected ✓</span></div>
+  </div>
+
+  <div class="sec-head">Monthly Estimate</div>
+  <div class="card">
+    <div class="stat-row"><span class="stat-key">Pool pump</span><span class="stat-val" id="en-pump-monthly">~$18–26</span></div>
+    <div class="stat-row"><span class="stat-key">Pool heater (when in use)</span><span class="stat-val">$0.43 / hr running</span></div>
+    <div class="stat-row"><span class="stat-key">HVAC (peak season)</span><span class="stat-val">~$80–120</span></div>
+    <div class="stat-row"><span class="stat-key">Water heater</span><span class="stat-val">~$32–43</span></div>
+    <div class="stat-row"><span class="stat-key">Total household est.</span><span class="stat-val" style="color:var(--accent);font-size:18px;">~$130–210 / mo</span></div>
+  </div>
+
+</div><!-- /energy -->
+
+<!-- ════════════════════════════════════════
      SCREEN 6 · LEAK SENSORS
 ════════════════════════════════════════ -->
 <div class="screen" id="screen-leak">
@@ -1065,67 +1336,67 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
   <div class="leak-grid" id="leak-grid"><div class="empty">Loading…</div></div>
 </div>
 
-<!-- ════════════════════════════════════════
-     SCREEN 7 · POOL SERVICE
-════════════════════════════════════════ -->
-<div class="screen" id="screen-service">
+  <!-- ─── Service sub-screen ─── -->
+  <div id="pool-sub-svc" class="pool-sub-content">
 
-  <div class="card">
-    <div class="card-label">Pump Room · Southstrand PM</div>
-    <div style="display:flex;align-items:center;gap:14px;margin:8px 0 14px;">
-      <div style="font-size:40px;" id="svc-door-icon">🚪</div>
-      <div>
-        <div style="font-family:var(--fSerif);font-size:28px;font-weight:700;" id="svc-door-state">—</div>
-        <div style="font-size:14px;color:var(--muted);margin-top:3px;">Pump room door contact sensor</div>
+    <div class="card">
+      <div class="card-label">Pump Room · Southstrand PM</div>
+      <div style="display:flex;align-items:center;gap:14px;margin:8px 0 14px;">
+        <div style="font-size:40px;" id="svc-door-icon">🚪</div>
+        <div>
+          <div style="font-family:var(--fSerif);font-size:28px;font-weight:700;" id="svc-door-state">—</div>
+          <div style="font-size:14px;color:var(--muted);margin-top:3px;">Pump room door contact sensor</div>
+        </div>
+        <div style="margin-left:auto;" id="svc-door-pill"></div>
       </div>
-      <div style="margin-left:auto;" id="svc-door-pill"></div>
+      <div class="stat-row"><span class="stat-key">Door battery</span><span class="stat-val" id="svc-door-bat">—</span></div>
+      <div class="stat-row"><span class="stat-key">Motion sensor</span><span class="stat-val" id="svc-motion">—</span></div>
+      <div class="stat-row"><span class="stat-key">Today is service day</span><span class="stat-val" id="svc-today">—</span></div>
+      <div class="stat-row"><span class="stat-key">Service days</span><span class="stat-val" id="svc-days">—</span></div>
     </div>
-    <div class="stat-row"><span class="stat-key">Door battery</span><span class="stat-val" id="svc-door-bat">—</span></div>
-    <div class="stat-row"><span class="stat-key">Motion sensor</span><span class="stat-val" id="svc-motion">—</span></div>
-    <div class="stat-row"><span class="stat-key">Today is service day</span><span class="stat-val" id="svc-today">—</span></div>
-    <div class="stat-row"><span class="stat-key">Service days</span><span class="stat-val" id="svc-days">—</span></div>
-  </div>
 
-  <div class="sec-head">Chemistry · SC DHEC Targets</div>
-  <div class="card">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      <div class="chem-box">
-        <div class="chem-box-lbl">Free Chlorine</div>
-        <div class="chem-box-val" id="svc-cl">—</div>
-        <div class="chem-box-range">Target: 1–8 ppm</div>
+    <div class="sec-head">Chemistry · SC DHEC Targets</div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="chem-box">
+          <div class="chem-box-lbl">Free Chlorine</div>
+          <div class="chem-box-val" id="svc-cl">—</div>
+          <div class="chem-box-range">Target: 1–8 ppm</div>
+        </div>
+        <div class="chem-box">
+          <div class="chem-box-lbl">pH</div>
+          <div class="chem-box-val" id="svc-ph">—</div>
+          <div class="chem-box-range">Target: 7.0–7.8</div>
+        </div>
       </div>
-      <div class="chem-box">
-        <div class="chem-box-lbl">pH</div>
-        <div class="chem-box-val" id="svc-ph">—</div>
-        <div class="chem-box-range">Target: 7.0–7.8</div>
-      </div>
+      <div style="font-size:13px;color:var(--muted);margin-top:12px;" id="svc-chem-note">ORP and pH sensors pending</div>
     </div>
-    <div style="font-size:13px;color:var(--muted);margin-top:12px;" id="svc-chem-note">ORP and pH sensors pending</div>
-  </div>
 
-  <div class="sec-head">Log Chemistry Reading</div>
-  <div class="card">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-      <div>
-        <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Free Cl (ppm)</div>
-        <input type="number" class="num-inp" id="log-cl" placeholder="1–8" min="0" max="20" step="0.1">
+    <div class="sec-head">Log Chemistry Reading</div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+        <div>
+          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Free Cl (ppm)</div>
+          <input type="number" class="num-inp" id="log-cl" placeholder="1–8" min="0" max="20" step="0.1">
+        </div>
+        <div>
+          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">pH</div>
+          <input type="number" class="num-inp" id="log-ph" placeholder="7.0–7.8" min="6" max="9" step="0.1">
+        </div>
       </div>
-      <div>
-        <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">pH</div>
-        <input type="number" class="num-inp" id="log-ph" placeholder="7.0–7.8" min="6" max="9" step="0.1">
+      <div style="margin-bottom:12px;">
+        <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Notes</div>
+        <input type="text" class="num-inp" id="log-notes" placeholder="Treatments added, observations…">
       </div>
+      <button class="btn btn-gold" onclick="logChemReading()">📋 Save Reading</button>
     </div>
-    <div style="margin-bottom:12px;">
-      <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px;">Notes</div>
-      <input type="text" class="num-inp" id="log-notes" placeholder="Treatments added, observations…">
-    </div>
-    <button class="btn btn-gold" onclick="logChemReading()">📋 Save Reading</button>
-  </div>
 
-  <div class="sec-head">Visit History</div>
-  <div id="svc-visits"><div class="empty">No visits recorded yet.</div></div>
+    <div class="sec-head">Visit History</div>
+    <div id="svc-visits"><div class="empty">No visits recorded yet.</div></div>
 
-</div><!-- /service -->
+  </div><!-- /pool-sub-svc -->
+
+</div><!-- /pool -->
 
 <!-- ════════════════════════════════════════
      SCREEN 8 · INVENTORY
@@ -1251,17 +1522,17 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
 </div><!-- /screens -->
 
 <!-- Bottom tab bar -->
-<div class="tabbar">
-  <button class="tab active" id="tab-overview"   onclick="goTo('overview')" ><span class="tab-icon">🏠</span><span>Overview</span></button>
-  <button class="tab" id="tab-pump"              onclick="goTo('pump')"     ><span class="tab-icon">💧</span><span>Pump</span></button>
-  <button class="tab" id="tab-temp"              onclick="goTo('temp')"     ><span class="tab-icon">🌡️</span><span>Heat</span></button>
-  <button class="tab" id="tab-chem"              onclick="goTo('chem')"     ><span class="tab-icon">🧪</span><span>Chem</span></button>
-  <button class="tab" id="tab-hvac"              onclick="goTo('hvac')"     ><span class="tab-icon">❄️</span><span>HVAC</span></button>
-  <button class="tab" id="tab-leak"              onclick="goTo('leak')"     ><span class="tab-icon">🚨</span><span>Leak</span></button>
-  <button class="tab" id="tab-service"           onclick="goTo('service')"  ><span class="tab-icon">🔧</span><span>Service</span></button>
-  <button class="tab" id="tab-inventory"         onclick="goTo('inventory')"><span class="tab-icon">📦</span><span>Inventory</span></button>
-  <button class="tab" id="tab-analytics"         onclick="goTo('analytics')"><span class="tab-icon">📊</span><span>Analytics</span></button>
-  <button class="tab" id="tab-feedback"          onclick="goTo('feedback')" ><span class="tab-icon">💬</span><span>Feedback</span></button>
+<div class="tabbar" style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+  <button class="tab active" id="tab-overview"      onclick="goTo('overview')"     ><span class="tab-icon">🏠</span><span>Overview</span></button>
+  <button class="tab" id="tab-pool"                 onclick="goTo('pool')"         ><span class="tab-icon">🏊</span><span>Pool</span></button>
+  <button class="tab" id="tab-hvac"                 onclick="goTo('hvac')"         ><span class="tab-icon">❄️</span><span>HVAC</span></button>
+  <button class="tab" id="tab-water-heater"         onclick="goTo('water-heater')" ><span class="tab-icon">🚿</span><span>Water</span></button>
+  <button class="tab" id="tab-lighting"             onclick="goTo('lighting')"     ><span class="tab-icon">💡</span><span>Lighting</span></button>
+  <button class="tab" id="tab-energy"               onclick="goTo('energy')"       ><span class="tab-icon">⚡</span><span>Energy</span></button>
+  <button class="tab" id="tab-leak"                 onclick="goTo('leak')"         ><span class="tab-icon">🚨</span><span>Leak</span></button>
+  <button class="tab" id="tab-inventory"            onclick="goTo('inventory')"    ><span class="tab-icon">📦</span><span>Inventory</span></button>
+  <button class="tab" id="tab-analytics"            onclick="goTo('analytics')"    ><span class="tab-icon">📊</span><span>Analytics</span></button>
+  <button class="tab" id="tab-feedback"             onclick="goTo('feedback')"     ><span class="tab-icon">💬</span><span>Feedback</span></button>
 </div>
 
 <!-- ══════════════════════════════════════════
@@ -1372,7 +1643,8 @@ const HEATER_BTU=113000, HEATER_KW=5.4, ENERGY_RATE=0.0792, DEMAND_RATE=8.0, BTU
 
 // State
 let poolState={}, wxState={}, rainData=[], leakState={}, ecobeeData={};
-let heaterOn=false;
+let heaterOn=false, uvOn=false;
+let currentPoolSub = 'pump';
 let treatments = JSON.parse(localStorage.getItem('paradise_treats')||'[]');
 let chemLog     = JSON.parse(localStorage.getItem('paradise_chem')||'[]');
 let svcVisits   = JSON.parse(localStorage.getItem('paradise_svc')||'[]');
@@ -1405,9 +1677,11 @@ function schedWins() {
     {label:'Speed 2',start:1380,end:1440,color:'rgba(242,193,75,0.85)'},
   ];
   return [
-    {label:'Speed 2',start:0,  end:360, color:'rgba(242,193,75,0.85)'},
-    {label:'Peak Off',start:360,end:555,color:'rgba(255,77,90,0.55)',  peak:true},
-    {label:'Speed 2',start:555,end:1440,color:'rgba(242,193,75,0.85)'},
+    {label:'Speed 2',start:0,   end:360, color:'rgba(242,193,75,0.85)'},
+    {label:'Peak',   start:360, end:555, color:'rgba(255,77,90,0.55)', peak:true},
+    {label:'Speed 2',start:555, end:600, color:'rgba(242,193,75,0.85)'},
+    {label:'Speed 3',start:600, end:1080,color:'rgba(127,208,255,0.85)'},
+    {label:'Speed 2',start:1080,end:1440,color:'rgba(242,193,75,0.85)'},
   ];
 }
 function currentWin() {
@@ -1463,12 +1737,23 @@ function goTo(id) {
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   document.getElementById('screen-'+id)?.classList.add('active');
   document.getElementById('tab-'+id)?.classList.add('active');
-  if(id==='chem'&&rainData.length) { setTimeout(drawRainChart,50); }
-  if(id==='chem') { setTimeout(renderChemReport,50); }
-  if(id==='temp'&&rainData.length) { setTimeout(drawTempChart,50); }
+  if(id==='pool') { switchPoolSub(currentPoolSub||'pump'); }
   if(id==='inventory') { setTimeout(renderInv,50); }
   if(id==='analytics'&&!analyticsData) { loadAnalytics(); }
   if(id==='feedback') { loadFeedback(); }
+  if(id==='energy') { updateEnergy(); }
+}
+function goToPool(sub) { goTo('pool'); switchPoolSub(sub); }
+
+function switchPoolSub(id) {
+  currentPoolSub = id;
+  document.querySelectorAll('.pool-sub-content').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('#pool-subtabs .inv-subtab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('pool-sub-'+id)?.classList.add('active');
+  document.getElementById('psub-'+id)?.classList.add('active');
+  if(id==='chem'&&rainData.length) setTimeout(drawRainChart,50);
+  if(id==='chem') setTimeout(renderChemReport,50);
+  if(id==='temp'&&rainData.length) setTimeout(drawTempChart,50);
 }
 
 // ── Fetch + update ────────────────────────────────────────────────
@@ -1497,10 +1782,12 @@ function updateAll() {
   updateHVAC();
   updateLeak();
   updateService();
+  updateEnergy();
   renderTreatments();
   const active=document.querySelector('.screen.active')?.id;
-  if(active==='screen-chem') setTimeout(drawRainChart,50);
-  if(active==='screen-temp') setTimeout(drawTempChart,50);
+  const poolSub=currentPoolSub;
+  if(active==='screen-pool'&&poolSub==='chem') setTimeout(drawRainChart,50);
+  if(active==='screen-pool'&&poolSub==='temp') setTimeout(drawTempChart,50);
 }
 
 // ── Overview ──────────────────────────────────────────────────────
@@ -1769,6 +2056,24 @@ function updateHVAC() {
       return `<div class="log-entry"><div class="log-dot ${cls}"></div><div><div class="log-msg">${msg}</div><div class="log-dev">${ev.unit}</div></div><div class="log-time">${fmtTime(d)}</div></div>`;
     }).join('');
   } else if(logEl) { logEl.innerHTML='<div class="empty">No thermostat events yet</div>'; }
+
+  // UV system (follows Main Floor HVAC operating state)
+  const uvRunning = dn.operatingState && dn.operatingState !== 'idle';
+  uvOn = uvRunning;
+  setText('uv-state', uvRunning ? dn.operatingState : 'Off');
+  setText('uv-icon',  uvRunning ? '🌟' : '💤');
+  setText('uv-note',  uvRunning ? `Running — HVAC ${dn.operatingState}` : 'UV off — HVAC idle');
+  setHTML('uv-pill',  pill(uvRunning ? 'p-green' : 'p-muted', uvRunning ? 'UV On' : 'UV Off'));
+  // If UV is on but no power reading > 5W, show failure banner (needs power monitoring device)
+  const uvWatts = null; // TODO: wire up power monitoring device
+  setText('uv-watts', uvWatts !== null ? `${uvWatts} W` : '— W');
+  const failBanner = document.getElementById('uv-fail-banner');
+  if(failBanner) failBanner.style.display = (uvRunning && uvWatts !== null && uvWatts < 5) ? 'flex' : 'none';
+  // Automation admin fields
+  setText('auto-hvac-state', dn.operatingState || '—');
+  setText('auto-season',  isSummer() ? 'Summer (Apr–Oct)' : 'Winter (Nov–Mar)');
+  setText('auto-peak',    isSummer() ? '3:00–6:00 PM daily' : '6:00–9:00 AM daily');
+  setText('auto-s3win',   isSummer() ? '12:00 AM–3:00 PM and 6:15–11:00 PM' : '10:00 AM–6:00 PM');
 }
 
 // ── Leak sensors ──────────────────────────────────────────────────
@@ -2595,6 +2900,74 @@ async function fbDelete(id) {
     if (d.ok) { feedbackData = feedbackData.filter(f=>f.id!==id); renderFeedback(); }
     else alert('Delete failed: ' + d.error);
   } catch { alert('Network error'); }
+}
+
+// ── UV toggle ─────────────────────────────────────────────────────
+async function toggleUV() {
+  // TODO: set UV_DEVICE_ID in weather worker once device is added to Hubitat
+  const UV_DEVICE_ID = null;
+  if(!UV_DEVICE_ID) { alert('UV device ID not configured. Add device to Hubitat and update weather worker.'); return; }
+  const cmd = uvOn ? 'off' : 'on';
+  try {
+    await fetch(`${WORKER}/api/command`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deviceId:UV_DEVICE_ID,command:cmd})});
+    setTimeout(refresh,1500);
+  } catch(e) { console.error('UV toggle failed:',e); }
+}
+
+// ── Water heater toggle ────────────────────────────────────────────
+async function toggleWaterHeater() {
+  // TODO: add water heater device to Hubitat and configure WATER_HEATER_DEVICE_ID in weather worker
+  alert('Water heater control not yet configured. Install a Z-Wave switch (e.g. Zooz ZEN15) and add device ID to weather worker.');
+}
+
+// ── Lighting commands ──────────────────────────────────────────────
+async function lightCmd(zone, cmd) {
+  // TODO: wire up Hubitat device IDs per zone
+  alert(`Lighting control not yet configured for zone: ${zone}. Add device IDs to weather worker.`);
+}
+
+// ── Energy monitoring ──────────────────────────────────────────────
+function updateEnergy() {
+  const p = poolState, e = ecobeeData;
+  const peak = isPeak();
+
+  // Pump
+  const pumpSpeed = p.pump?.speed || 0;
+  const pumpKw = pumpSpeed === 3 ? 1.1 : pumpSpeed === 2 ? 0.5 : 0;
+  setText('en-pump-speed', pumpSpeed === 3 ? 'Speed 3 (3,000 RPM)' : pumpSpeed === 2 ? 'Speed 2 (2,000 RPM)' : 'Off');
+  setText('en-pump-kw', pumpKw > 0 ? `${pumpKw} kW` : '0 kW');
+  setText('en-pump-cost', `$${(pumpKw * ENERGY_RATE).toFixed(3)} / hr`);
+  setText('en-pump-daily', `~$${(pumpKw * ENERGY_RATE * 20).toFixed(2)} (est. 20 hrs/day)`);
+
+  // Heater
+  const heaterRunning = p.heater?.on || false;
+  setText('en-heat-state', heaterRunning ? 'Running · 5.4 kW' : 'Off');
+  const heatPeakEl = document.getElementById('en-heat-peak');
+  if(heatPeakEl) { heatPeakEl.textContent = peak ? `+$${(HEATER_KW * DEMAND_RATE).toFixed(2)} demand risk` : 'No risk (off-peak)'; heatPeakEl.style.color = peak ? 'var(--red)' : 'var(--green)'; }
+
+  // HVAC
+  setText('en-hvac-up', e.upstairs?.operatingState || '—');
+  setText('en-hvac-dn', e.main_floor?.operatingState || '—');
+  const bothCool = e.upstairs?.operatingState === 'cooling' && e.main_floor?.operatingState === 'cooling';
+  const eitherCool = e.upstairs?.operatingState === 'cooling' || e.main_floor?.operatingState === 'cooling';
+  const hvacPeakEl = document.getElementById('en-hvac-peak');
+  if(hvacPeakEl) { hvacPeakEl.textContent = peak ? (bothCool ? '+$48 demand risk (both cooling)' : eitherCool ? '+$24 demand risk' : 'No risk') : 'No risk (off-peak)'; hvacPeakEl.style.color = (peak && eitherCool) ? 'var(--red)' : 'var(--green)'; }
+
+  // Total live load estimate
+  const hvacKw = (e.upstairs?.operatingState === 'cooling' ? 2.5 : 0) + (e.main_floor?.operatingState === 'cooling' ? 2.5 : 0);
+  const heaterKw = heaterRunning ? HEATER_KW : 0;
+  const totalKw = pumpKw + heaterKw + hvacKw;
+  setText('en-total-kw', `${totalKw.toFixed(1)} kW`);
+  setText('en-total-sub', `Pump + ${heaterRunning ? 'heater + ' : ''}HVAC${hvacKw > 0 ? ' (cooling)' : ''}`);
+  setHTML('en-peak-pill', pill(peak ? (totalKw > 8 ? 'p-red' : 'p-yellow') : 'p-green', peak ? `Peak — $${(totalKw * DEMAND_RATE / 30).toFixed(2)}/day demand risk` : 'Off-peak'));
+
+  // Demand risk
+  const riskEl = document.getElementById('en-demand-risk');
+  if(riskEl) { riskEl.textContent = peak ? `+$${(totalKw * DEMAND_RATE).toFixed(2)}/mo if sustained` : '$0 (off-peak)'; riskEl.style.color = peak ? 'var(--red)' : 'var(--green)'; }
+
+  // Water heater peak risk
+  const whPeakEl = document.getElementById('wh-peak-risk');
+  if(whPeakEl) { whPeakEl.textContent = peak ? '+$36/mo if running during peak' : 'No risk (off-peak)'; whPeakEl.style.color = peak ? 'var(--red)' : 'var(--green)'; }
 }
 
 // ── Boot ──────────────────────────────────────────────────────────
