@@ -1,13 +1,13 @@
 /**
  *  Paradise Pump Speed Scheduler
- *  Version: 1.0.0
+ *  Version: 1.1.0
  *
  *  Controls ZEN16 pump speed relays based on Santee Cooper time-of-use peak hours
  *  and season (Summer: April-October / Winter: November-March).
  *
  *  Devices:
- *    Relay 1 (device 85) = Speed 2 · 2000 RPM  (baseline / peak fallback)
- *    Relay 2 (device 86) = Speed 3 · 3000 RPM  (off-peak performance)
+ *    Relay 1 (device 85) = Speed 2 · 2000 RPM  (summer peak fallback only)
+ *    Relay 2 (device 86) = Speed 3 · 3000 RPM  (all off-peak, all winter off-peak)
  *    Heater  (device 11) = Qubino NO relay      (ON = heater allowed to run)
  *
  *  Summer Schedule (April 1 – October 31):
@@ -17,9 +17,9 @@
  *    23:00 – 00:00  → Speed 2 (night)
  *
  *  Winter Schedule (November 1 – March 31):
- *    00:00 – 06:00  → Speed 2
+ *    00:00 – 06:00  → Speed 3
  *    06:00 – 09:15  → Pump OFF      (Santee Cooper peak 6–9 AM)
- *    09:15 – 00:00  → Speed 2
+ *    09:15 – 00:00  → Speed 3
  *
  *  Heater:
  *    Peak start → heater off (state saved)
@@ -89,9 +89,11 @@ def initialize() {
     // Ensure state variable exists for heater restore logic
     if (state.heaterWasOn == null) state.heaterWasOn = false
 
-    // ── Summer schedules (April–October) ──────────────────────────────────────
-    // 00:00 — Speed 3 (from midnight, season check inside handler)
+    // ── Midnight — both seasons check at midnight ──────────────────────────────
     schedule("0 0 0 * * ?",  "summerMidnight")
+    schedule("0 0 0 * * ?",  "winterMidnight")
+
+    // ── Summer schedules (April–October) ──────────────────────────────────────
 
     // 15:00 — Peak starts: drop to Speed 2, heater off
     schedule("0 0 15 * * ?", "summerPeakStart")
@@ -139,6 +141,12 @@ def summerMidnight() {
     speed3On()
 }
 
+def winterMidnight() {
+    if (!isWinter()) { logDebug "winterMidnight fired but it is summer — skipping"; return }
+    logDebug "Winter midnight — activating Speed 3"
+    speed3On()
+}
+
 def summerPeakStart() {
     if (!isSummer()) { logDebug "summerPeakStart fired but it is winter — skipping"; return }
     logInfo "Summer peak start (3:00 PM) — dropping to Speed 2, pausing heater"
@@ -171,8 +179,8 @@ def winterPeakStart() {
 
 def winterPeakEnd() {
     if (!isWinter()) { logDebug "winterPeakEnd fired but it is summer — skipping"; return }
-    logInfo "Winter peak end (9:15 AM) — resuming Speed 2, restoring heater"
-    speed2On()
+    logInfo "Winter peak end (9:15 AM) — resuming Speed 3, restoring heater"
+    speed3On()
     restoreHeater()
 }
 
@@ -226,10 +234,10 @@ def applyCurrentSchedule() {
             logDebug "applyCurrentSchedule: Winter peak → pump off"
             pumpOff()
         }
-        // All other winter hours → Speed 2
+        // All other winter hours → Speed 3
         else {
-            logDebug "applyCurrentSchedule: Winter off-peak → Speed 2"
-            speed2On()
+            logDebug "applyCurrentSchedule: Winter off-peak → Speed 3"
+            speed3On()
         }
     }
 
