@@ -1,7 +1,7 @@
 <!-- paradise-dashboard.html -->
-<!-- Date - 2026-05-11 -->
-<!-- Version - 2.0.0 -->
-<!-- Notes - Full redesign matching Paradise brand: navy/gold/glass, phone-first, Worker-only data -->
+<!-- Date - 2026-11-27 -->
+<!-- Version - 2.0.1 -->
+<!-- Notes - Fix chem log: tag manual readings source:'manual' to exclude from PM accountability; fix 5→30 min placeholder text -->
 <!-- Author - David Taylor -->
 <!DOCTYPE html>
 <html lang="en">
@@ -910,7 +910,7 @@ hr { border: none; border-top: 1px solid var(--cardBorder); margin: 4px 0 14px; 
         <button class="btn-sm btn-glass" onclick="clearSensorLog()" title="Clear auto-logged sensor history">🗑</button>
       </div>
     </div>
-    <div id="chem-report-content"><div class="empty">No readings logged yet. Sensor data is recorded automatically every 5 minutes while this dashboard is open and the Atlas sensor is online.</div></div>
+    <div id="chem-report-content"><div class="empty">No readings logged yet. Sensor data is recorded automatically every 30 minutes while this dashboard is open and the Atlas sensor is online.</div></div>
   </div>
 
   <div class="card">
@@ -1785,7 +1785,7 @@ function updateService() {
     visEl.innerHTML=svcVisits.slice(0,10).map(v=>{
       return `<div class="visit-card ${v.status||'expected'}">
         <div class="visit-date">${new Date(v.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</div>
-        <div class="visit-status">${v.status==='completed'?'✅ Completed':v.status==='missed'?'⚫ Missed':'🟡 Expected'}</div>
+        <div class="visit-status">${v.source==='manual'?'📋 Manual Reading':v.status==='completed'?'✅ PM Visit':v.status==='missed'?'⚫ Missed':'🟡 Expected'}</div>
         ${v.cl||v.ph?`<div class="chem-before-after">
           <div class="chem-box"><div class="chem-box-lbl">Chlorine</div><div class="chem-box-val ${v.cl>=1&&v.cl<=8?'chem-ok':'chem-warn'}">${v.cl||'—'} ppm</div></div>
           <div class="chem-box"><div class="chem-box-lbl">pH</div><div class="chem-box-val ${v.ph>=7&&v.ph<=7.8?'chem-ok':'chem-warn'}">${v.ph||'—'}</div></div>
@@ -1804,8 +1804,8 @@ function logChemReading() {
   const entry={date:new Date().toISOString(),cl:cl||null,ph:ph||null,notes};
   chemLog.unshift(entry); if(chemLog.length>100) chemLog.pop();
   localStorage.setItem('paradise_chem',JSON.stringify(chemLog));
-  // Add to visit log
-  svcVisits.unshift({date:new Date().toISOString(),status:'completed',cl,ph,notes});
+  // Add to visit log — tagged as manual so it's excluded from PM accountability
+  svcVisits.unshift({date:new Date().toISOString(),status:'completed',source:'manual',cl,ph,notes});
   if(svcVisits.length>50) svcVisits.pop();
   localStorage.setItem('paradise_svc',JSON.stringify(svcVisits));
   document.getElementById('log-cl').value='';
@@ -1959,7 +1959,7 @@ function renderChemReport() {
   }
 
   // PM Accountability (Southstrand)
-  var pmVisits = svcVisits.filter(function(v) { return (v.cl !== null && v.cl !== undefined) || (v.ph !== null && v.ph !== undefined); });
+  var pmVisits = svcVisits.filter(function(v) { return v.source !== 'manual' && ((v.cl !== null && v.cl !== undefined) || (v.ph !== null && v.ph !== undefined)); });
   if (pmVisits.length) {
     var withCl  = pmVisits.filter(function(v) { return v.cl !== null && v.cl !== undefined; });
     var withPh  = pmVisits.filter(function(v) { return v.ph !== null && v.ph !== undefined; });
